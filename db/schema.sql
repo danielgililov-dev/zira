@@ -68,6 +68,8 @@ begin
 end $$;
 drop trigger if exists zira_on_auth_user on auth.users;
 create trigger zira_on_auth_user after insert on auth.users for each row execute function public.zira_new_user();
+-- Runs only as the sign-up trigger: nobody may call it through the API.
+revoke all on function public.zira_new_user() from public, anon, authenticated;
 
 -- Spend credits atomically: monthly credits first, then bonus. Returns the new balance (-1 if too few) and how many
 -- came from the monthly bucket, so a refund can put them back where they came from.
