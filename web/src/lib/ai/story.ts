@@ -49,7 +49,9 @@ function look(key: unknown) {
 
 const CAMERA_MOVES = "slow dolly in, slow dolly out, tracking shot following the character, orbit around the character, crane up, low-angle push in, handheld follow, whip pan";
 
-const LINE_MAX = 125; // ~9 s of speech
+const LINE_MAX = 140; // ~8 s of speech
+/** Measured ElevenLabs pace at speed 1.05: about 17-18 characters a second. */
+const CHARS_PER_SEC = 17;
 const VOICE_SPEED = 1.05; // a touch quicker than default: social videos feel slow at 1.0
 const SHORT_CLIP_MAX_SEC = 5.5; // lines up to this long get a 6 s clip
 
@@ -144,7 +146,10 @@ function scenePrompt(s: Scene, aspect: string, lookKey: unknown) {
     `${look(lookKey).frame}. Using the character from the reference image (same face, hairstyle, outfit, proportions and ` +
     `art style): ${s.visual}` +
     (s.talk ? " They face the camera, medium close-up, face and mouth clearly visible, mouth gently closed." : "") +
-    ` One ${aspect} frame. No captions, subtitles or watermark; any written note shows exactly the quoted words, spelled correctly.`
+    ` One ${aspect} frame. No captions, subtitles or watermark.` +
+    (/"[^"]+"/.test(s.visual)
+      ? " The only writing in the image is the quoted words, spelled exactly."
+      : " No text, labels, signs or writing anywhere in the image.")
   );
 }
 
@@ -233,7 +238,7 @@ function parsePlanLoose(text: string): { visual: string; talk: boolean; user: nu
 /** A script well short of the chosen length may be filled out with new scenes around the user's lines. */
 function scriptedRequest(prompt: string, script: ScriptLine[], seconds: number, maxScenes: number) {
   const spoken = script.reduce((n, l) => n + l.line.length, 0);
-  const target = seconds * 13;
+  const target = seconds * CHARS_PER_SEC;
   const room = maxScenes - script.length;
   const fill = spoken < target * 0.75 && room > 0;
   return (
@@ -245,6 +250,12 @@ function scriptedRequest(prompt: string, script: ScriptLine[], seconds: number, 
   );
 }
 
+/** Tells the planner who the character is, so the story uses their name rather than inventing one. */
+function characterNote(name: unknown) {
+  const n = cut(name, 40);
+  return n ? `\n\nThe character is called ${n}. Use that name if the story names them.` : "";
+}
+
 export async function startStory(gen: Generation, ref: string): Promise<StepResult> {
   const n = Number(gen.params.scenes);
   const script = userScript(gen.prompt);
@@ -254,8 +265,10 @@ export async function startStory(gen: Generation, ref: string): Promise<StepResu
       ? SCRIPTED
       : PLANNER.replace("about N scenes", `about ${n} scenes`)
           .replace("at most MAX", `at most ${n + 1}`)
-          .replace("about CHARS", `about ${Math.round(Number(gen.params.seconds) * 13)}`),
-    prompt: script.length ? scriptedRequest(gen.prompt, script, Number(gen.params.seconds), n + 1) : `Idea: ${gen.prompt}`,
+          .replace("about CHARS", `about ${Math.round(Number(gen.params.seconds) * CHARS_PER_SEC)}`),
+    prompt:
+      (script.length ? scriptedRequest(gen.prompt, script, Number(gen.params.seconds), n + 1) : `Idea: ${gen.prompt}`) +
+      characterNote(gen.params.character),
     max_tokens: 2500,
     temperature: 0.7,
   });

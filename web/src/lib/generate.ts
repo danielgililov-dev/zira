@@ -95,7 +95,7 @@ export function checkRequest(body: GenRequest): Checked {
       const tooLong = script.findIndex((l) => l.line.length > 150);
       if (tooLong >= 0) throw new GenError(`Line ${tooLong + 1} is too long for one scene (150 characters max). Split it into two lines.`);
       const spoken = script.reduce((n, l) => n + l.line.length, 0);
-      if (spoken > seconds * 15) {
+      if (spoken > seconds * 17) {
         throw new GenError(`Your lines take longer to say than ${seconds} seconds. Pick a longer video or shorten them.`);
       }
       return {
@@ -123,7 +123,10 @@ export async function startGeneration(user: SessionUser, c: Checked): Promise<Ge
     if (!ref || ref.status !== "succeeded" || ref.output?.kind !== "image") throw new GenError("That character or image isn't ready.");
     referenceUrl = ref.output.url;
     // A full video is filmed in the look of its character (3D animated, anime, comic or live-action).
-    if (c.tool === "story") c.params.look = typeof ref.params.style === "string" ? ref.params.style : "upload";
+    if (c.tool === "story") {
+      c.params.look = typeof ref.params.style === "string" ? ref.params.style : "upload";
+      if (ref.name) c.params.character = ref.name;
+    }
   }
   const provider = getProvider();
   const owner = isOwner(user);
