@@ -9,18 +9,46 @@ import { CaptionPicker } from "./CaptionPicker";
 import { CreateButton, Panel, PromptBox, RefPicker, ResultPanel, Segmented, ToolHeader } from "./parts";
 import { useGenerate } from "./useGenerate";
 
+// Each button cycles through its own pool of ideas (free: no AI call). Original scenarios only.
 const PRESETS = [
   {
     label: "Day in my life",
     text: "A day in my life as a barista in a cosy city café: opening up at sunrise, my first latte art fail, a regular who orders the weirdest drink, and closing up while it rains outside. Funny and warm.",
+    more: [
+      "A day in my life as a dog walker with six dogs at once: one steals a sandwich, one refuses to move, and one makes friends with a duck. End with all of us asleep in a heap.",
+      "A day in my life working the night shift at a tiny 24-hour diner: the 3am regulars, a surprise rush, a broken jukebox that only plays one song, and sunrise over the parking lot.",
+      "A day in my life as a florist on Valentine's Day: a mountain of roses, a panicked customer with a very specific request, a delivery across town, and one last bouquet for myself.",
+      "A day in my life living on a houseboat: waking up to ducks, cooking in the world's smallest kitchen, a surprise storm, and a calm golden sunset on the deck.",
+      "A day in my life as a beginner baker opening my first market stall: burnt first batch, a line that suddenly appears, selling out, and counting coins in the van.",
+      "A day in my life as a zookeeper's assistant: feeding a very picky penguin, a giraffe that steals my hat, and a quiet moment with a sleepy red panda at closing time.",
+      "A day in my life moving to a new city alone: getting lost on the subway, finding a perfect tiny bakery, a failed attempt at small talk, and my first night on the balcony.",
+    ],
   },
   {
     label: "Tips video",
     text: "Three quick tips to wake up earlier without hating it, told straight to camera with a bit of humour, with one scene of me actually getting out of bed at 6am.",
+    more: [
+      "Three tips to keep houseplants alive when you forget everything, told to camera, with a dramatic before-and-after of my once-dying fern.",
+      "Four quick tips to pack a carry-on for a week, with one scene of me sitting on the suitcase to close it. Fast, funny and actually useful.",
+      "Three tips for making friends in a new city, from someone who used to eat lunch alone, ending with a group photo at a picnic.",
+      "Three ways to stop doom-scrolling before bed, told honestly, with one scene of me hiding my phone in the fridge.",
+      "Three tips for cooking a fancy-looking dinner on a tiny budget, with a reveal of the final plate by candlelight.",
+      "Three tips to actually stick to the gym, from someone who quit five times, ending with me finally doing one pull-up.",
+      "Three money-saving tips that don't feel like punishment, told to camera, with a scene of me dropping coins into a jar shaped like a pig.",
+    ],
   },
   {
     label: "Storytime",
     text: "Storytime: the time I got locked out of my apartment in my pyjamas and ended up at my neighbour's birthday party. Start with a strong hook and end on a funny twist.",
+    more: [
+      "Storytime: I accidentally joined a marathon because I followed the wrong crowd to get coffee. Strong hook, chaotic middle, and I somehow get a medal at the end.",
+      "Storytime: a parrot at the pet shop kept repeating my name, and I found out why. Start with a hook and end with a twist nobody sees coming.",
+      "Storytime: I got stuck in an elevator with a stranger for an hour and we planned an entire imaginary restaurant together. End with us actually opening it.",
+      "Storytime: I bought a 'haunted' lamp at a garage sale as a joke, and it started flickering every time someone lied. Funny, a bit spooky, with a twist.",
+      "Storytime: I tried to surprise my best friend at the airport with a giant sign and greeted the wrong person. End with a wholesome twist.",
+      "Storytime: my phone autocorrected a text to my boss into a dinner invitation, and he said yes. Strong hook, awkward dinner, funny ending.",
+      "Storytime: I found a message in a bottle on the beach and decided to answer it. End with a surprising reply.",
+    ],
   },
 ];
 

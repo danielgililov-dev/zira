@@ -35,6 +35,14 @@ export function Panel({ title, aside, children }: { title?: string; aside?: Reac
 export interface Preset {
   label: string;
   text: string;
+  /** More ideas for the same button: each click shows a different one. */
+  more?: string[];
+}
+
+/** A random idea from the preset's pool, never the one already in the box. */
+function nextIdea(p: Preset, current: string) {
+  const pool = [p.text, ...(p.more ?? [])].filter((t) => t !== current);
+  return pool[Math.floor(Math.random() * pool.length)] ?? p.text;
 }
 
 /** Textarea with a counter, quick presets and a "use example" box (like Tezu's character step). */
@@ -66,8 +74,8 @@ export function PromptBox({
           {presets.map((p) => (
             <button
               key={p.label}
-              onClick={() => onChange(p.text.slice(0, max))}
-              aria-pressed={value === p.text}
+              onClick={() => onChange(nextIdea(p, value).slice(0, max))}
+              aria-pressed={value === p.text || Boolean(p.more?.includes(value))}
               className="chip flex items-center gap-2 rounded-full px-4 py-2.5 font-semibold transition"
             >
               <IconSparkle className="h-4 w-4" />
