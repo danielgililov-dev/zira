@@ -53,7 +53,7 @@ export function creditsFor(costUsd: number) {
 
 // ------------------------------------------------------------------ tools and their options
 
-export type ToolKey = "character" | "image" | "video" | "talking" | "agent";
+export type ToolKey = "character" | "image" | "video" | "talking" | "story" | "agent";
 
 /**
  * Provider costs in USD, checked 18 December 2026 against fal's model pages / README (via search; fal.ai itself
@@ -67,6 +67,13 @@ export const COSTS = {
   videoPremiumPerSec: 0.2419, // Seedance 2.0 Fast image-to-video: $0.2419/s at 720p
   talkingPerSec: 0.0562, // Kling AI Avatar v2 Standard: $0.0562/s, billed on the audio length
   ttsPerSec: 0.002, // ElevenLabs Multilingual v2 on fal: $0.10 per 1,000 characters; at ≤12 chars/s that is ≤ $0.0012/s
+  // Full video ("story"), checked on fal's model pages 18 December 2026:
+  sceneImage: 0.08, // Nano Banana 2 edit at 1K: one start frame per scene, with the character as reference
+  sceneClip10: 0.32, // Hailuo 2.3 Fast Standard image-to-video: $0.32 per 10 s clip ($0.19 per 6 s)
+  lipsync: 0.14, // Kling LipSync audio-to-video: $0.014 per video second, rounded up to 5 s, so a 10 s clip is $0.14
+  sceneVoice: 0.026, // ElevenLabs: ≤130 characters a scene at $0.10/1k, twice in case a line is re-read faster
+  storyPlan: 0.01, // fal any-llm (Gemini 2.5 Flash, standard rate): one short script, well under a cent
+  captionsPerMin: 0.03, // fal auto-subtitle: $0.03 per minute (counted per started minute here); joining clips is free
   agentMessage: 0.04, // Claude Opus 5.5 ($4 in / $20 out per million tokens): worst case, max_tokens 1200 + capped history
 } as const;
 
@@ -90,6 +97,23 @@ export function videoCredits(quality: VideoQuality, seconds: number) {
 export function talkingCredits(seconds: number) {
   return creditsFor((COSTS.talkingPerSec + COSTS.ttsPerSec) * seconds);
 }
+/** Full video: length choices, and how many scenes (each at most one 10-second clip) make it up. */
+export const STORY_MIN = 15;
+export const STORY_MAX = 90;
+export const STORY_STEP = 5;
+export const STORY_PROMPT_MAX = 1500;
+export function storyScenes(seconds: number) {
+  return Math.ceil(seconds / 10);
+}
+/** Priced as if every scene is a 10 s lip-synced clip (the most expensive case); captions are always included. */
+export function storyCost(seconds: number) {
+  const scene = COSTS.sceneImage + COSTS.sceneClip10 + COSTS.lipsync + COSTS.sceneVoice;
+  return storyScenes(seconds) * scene + COSTS.storyPlan + COSTS.captionsPerMin * Math.ceil(seconds / 60);
+}
+export function storyCredits(seconds: number) {
+  return creditsFor(storyCost(seconds));
+}
+
 export const CHARACTER_CREDITS = creditsFor(COSTS.characterSheet);
 export const IMAGE_CREDITS = creditsFor(COSTS.image);
 export const AGENT_CREDITS = creditsFor(COSTS.agentMessage);

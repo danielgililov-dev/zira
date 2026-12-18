@@ -71,6 +71,8 @@ export interface Store {
   grant(id: string, amount: number, bucket: "monthly" | "bonus", reset: boolean, reason: string, ref: string): Promise<number>;
   createGeneration(g: NewGeneration): Promise<Generation>;
   updateGeneration(id: string, patch: Partial<Generation>): Promise<Generation>;
+  /** Updates only if the row is unchanged since it was read (its updated_at still matches); null if someone else won. */
+  updateGenerationIf(id: string, updatedAt: string, patch: Partial<Generation>): Promise<Generation | null>;
   getGeneration(userId: string, id: string): Promise<Generation | null>;
   listGenerations(userId: string, opts?: { tool?: ToolKey; status?: GenStatus; limit?: number }): Promise<Generation[]>;
   deleteGeneration(userId: string, id: string): Promise<void>;
@@ -128,6 +130,17 @@ class SupabaseStore implements Store {
       .single();
     if (error) throw error;
     return data as Generation;
+  }
+  async updateGenerationIf(id: string, updatedAt: string, patch: Partial<Generation>) {
+    const { data, error } = await this.db
+      .from("generations")
+      .update({ ...patch, updated_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("updated_at", updatedAt)
+      .select("*")
+      .maybeSingle();
+    if (error) throw error;
+    return (data as Generation) ?? null;
   }
   async getGeneration(userId: string, id: string) {
     const { data, error } = await this.db.from("generations").select("*").eq("id", id).eq("user_id", userId).maybeSingle();
@@ -243,6 +256,14 @@ class FileStore implements Store {
     return this.tx((d) => {
       const g = d.generations.find((x) => x.id === id);
       if (!g) throw new Error(`generation ${id} not found`);
+      Object.assign(g, patch, { updated_at: new Date().toISOString() });
+      return { ...g };
+    });
+  }
+  updateGenerationIf(id: string, updatedAt: string, patch: Partial<Generation>) {
+    return this.tx((d) => {
+      const g = d.generations.find((x) => x.id === id);
+      if (!g || g.updated_at !== updatedAt) return null;
       Object.assign(g, patch, { updated_at: new Date().toISOString() });
       return { ...g };
     });

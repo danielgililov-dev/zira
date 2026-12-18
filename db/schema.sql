@@ -37,7 +37,7 @@ create index if not exists credit_ledger_user on public.credit_ledger (user_id, 
 create table if not exists public.generations (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
-  tool text not null check (tool in ('character', 'image', 'video', 'talking', 'agent')),
+  tool text not null check (tool in ('character', 'image', 'video', 'talking', 'story', 'agent')),
   status text not null default 'queued' check (status in ('queued', 'running', 'succeeded', 'failed')),
   name text,                             -- characters have a name
   prompt text not null default '',
@@ -53,6 +53,8 @@ create table if not exists public.generations (
 );
 create index if not exists generations_user on public.generations (user_id, created_at desc);
 
+alter table public.generations drop constraint if exists generations_tool_check;
+alter table public.generations add constraint generations_tool_check check (tool in ('character', 'image', 'video', 'talking', 'story', 'agent'));
 alter table public.profiles add column if not exists granted_plan text;
 alter table public.profiles add column if not exists cancel_at timestamptz;
 alter table public.profiles add column if not exists next_plan text;

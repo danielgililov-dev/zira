@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Logo } from "./Logo";
 
 const COLS: { title: string; links: [string, string][] }[] = [
-  { title: "Create", links: [["Character Creator", "/character"], ["Image Generator", "/image"], ["Image to Video", "/video"], ["Talking Video", "/talking"]] },
+  { title: "Create", links: [["Character Creator", "/character"], ["Image Generator", "/image"], ["Image to Video", "/video"], ["Talking Video", "/talking"], ["Full Video", "/story"]] },
   { title: "Learn", links: [["Tutorial", "/tutorial"], ["Explore", "/explore"], ["Pricing", "/plans"], ["FAQ", "/#faq"]] },
   { title: "Account", links: [["Sign in", "/login"], ["My creations", "/creations"], ["Plan & credits", "/billing"], ["Contact", "/contact"]] },
   { title: "Legal", links: [["Privacy Policy", "/privacy"], ["Terms of Service", "/terms"], ["Refund Policy", "/refund"]] },

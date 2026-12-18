@@ -1,5 +1,5 @@
 import {
-  AGENT_CREDITS, CHARACTER_CREDITS, IMAGE_CREDITS, PLANS, TALK_SECONDS, VIDEO_SECONDS, VIDEO_QUALITIES, talkingCredits, videoCredits,
+  AGENT_CREDITS, CHARACTER_CREDITS, IMAGE_CREDITS, PLANS, TALK_SECONDS, VIDEO_SECONDS, VIDEO_QUALITIES, talkingCredits, videoCredits, storyCredits,
   type VideoQuality,
 } from "@/lib/plans";
 import { Coin } from "./Icons";
@@ -13,6 +13,7 @@ export function PlanTable() {
       (Object.keys(VIDEO_QUALITIES) as VideoQuality[]).map((q) => [`${VIDEO_QUALITIES[q].label} video · ${s}s`, videoCredits(q, s)] as [string, number]),
     ),
     ...TALK_SECONDS.map((s) => [`Talking video · up to ${s}s`, talkingCredits(s)] as [string, number]),
+    ...[30, 60, 90].map((s) => [`Full video with voice & captions · ${s}s`, storyCredits(s)] as [string, number]),
     ["Prompt helper message", AGENT_CREDITS],
   ];
   return (

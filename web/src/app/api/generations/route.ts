@@ -3,7 +3,7 @@ import { getSessionUser } from "@/lib/session";
 import { getStore, type GenStatus } from "@/lib/store";
 import type { ToolKey } from "@/lib/plans";
 
-const TOOLS = new Set(["character", "image", "video", "talking"]);
+const TOOLS = new Set(["character", "image", "video", "talking", "story"]);
 
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();

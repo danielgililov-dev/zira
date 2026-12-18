@@ -80,6 +80,7 @@ export function CharacterTool() {
           <>
             <Link href={`/video?ref=${gen.id}`} className="flex items-center gap-2 rounded-xl bg-white/[.07] px-4 py-2.5 font-semibold hover:bg-white/10"><IconFilm /> Make a video</Link>
             <Link href={`/talking?ref=${gen.id}`} className="flex items-center gap-2 rounded-xl bg-white/[.07] px-4 py-2.5 font-semibold hover:bg-white/10"><IconMic /> Make them talk</Link>
+            <Link href={`/story?ref=${gen.id}`} className="flex items-center gap-2 rounded-xl bg-white/[.07] px-4 py-2.5 font-semibold hover:bg-white/10"><IconFilm /> Make a full video</Link>
             <Link href={`/image?ref=${gen.id}`} className="flex items-center gap-2 rounded-xl bg-white/[.07] px-4 py-2.5 font-semibold hover:bg-white/10"><IconImage /> Put them in a scene</Link>
           </>
         )}

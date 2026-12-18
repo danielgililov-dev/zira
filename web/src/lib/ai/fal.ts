@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { DATA_DIR } from "../datadir";
 import { characterSheetPrompt, imagePrompt, videoPrompt, type CharacterBase, type CharacterStyle } from "./prompts";
+import { startStory, pollStory } from "./story";
 import type { Provider, StepResult } from "./types";
 
 /**
@@ -20,6 +21,14 @@ export const FAL_MODELS = {
   videoPremium: process.env.FAL_MODEL_VIDEO_PREMIUM || "bytedance/seedance-2.0/fast/image-to-video",
   tts: process.env.FAL_MODEL_TTS || "fal-ai/elevenlabs/tts/multilingual-v2",
   avatar: process.env.FAL_MODEL_AVATAR || "fal-ai/kling-video/ai-avatar/v2/standard",
+  // Full video ("story")
+  storyPlanner: "fal-ai/any-llm",
+  storyPlannerModel: process.env.FAL_STORY_LLM || "google/gemini-2.5-flash",
+  sceneClip: process.env.FAL_MODEL_SCENE_CLIP || "fal-ai/minimax/hailuo-2.3-fast/standard/image-to-video",
+  lipsync: process.env.FAL_MODEL_LIPSYNC || "fal-ai/kling-video/lipsync/audio-to-video",
+  muxAudio: "fal-ai/ffmpeg-api/merge-audio-video",
+  joinVideos: "fal-ai/ffmpeg-api/merge-videos",
+  captions: "fal-ai/workflow-utilities/auto-subtitle",
 } as const;
 
 const QUEUE = "https://queue.fal.run";
@@ -31,7 +40,7 @@ function key() {
 }
 
 /** fal must be able to fetch the reference image: local dev files are sent inline as data URIs. */
-async function publicUrl(url: string): Promise<string> {
+export async function publicUrl(url: string): Promise<string> {
   const m = /^\/api\/files\/([\w.-]+)$/.exec(url);
   if (!m) return url;
   const file = path.join(DATA_DIR, "uploads", m[1]);
@@ -40,13 +49,13 @@ async function publicUrl(url: string): Promise<string> {
   return `data:${type};base64,${buf.toString("base64")}`;
 }
 
-interface Submitted {
+export interface Submitted {
   request_id: string;
   status_url: string;
   response_url: string;
 }
 
-async function submit(model: string, input: Record<string, unknown>): Promise<Submitted> {
+export async function submit(model: string, input: Record<string, unknown>): Promise<Submitted> {
   const r = await fetch(`${QUEUE}/${model}`, {
     method: "POST",
     headers: { Authorization: `Key ${key()}`, "Content-Type": "application/json" },
@@ -57,9 +66,9 @@ async function submit(model: string, input: Record<string, unknown>): Promise<Su
   return (await r.json()) as Submitted;
 }
 
-type QueueCheck = { done: false } | { done: true; result: Record<string, unknown> } | { failed: string };
+export type QueueCheck = { done: false } | { done: true; result: Record<string, unknown> } | { failed: string };
 
-async function check(job: Submitted): Promise<QueueCheck> {
+export async function check(job: Submitted): Promise<QueueCheck> {
   const s = await fetch(job.status_url, { headers: { Authorization: `Key ${key()}` }, signal: AbortSignal.timeout(15_000) });
   if (!s.ok) throw new Error(`fal status ${s.status}`);
   const st = (await s.json()) as { status: string; error?: string };
@@ -70,7 +79,7 @@ async function check(job: Submitted): Promise<QueueCheck> {
   return { done: true, result: (await r.json()) as Record<string, unknown> };
 }
 
-function firstUrl(result: Record<string, unknown>, field: "images" | "video" | "audio"): string | null {
+export function firstUrl(result: Record<string, unknown>, field: "images" | "video" | "audio"): string | null {
   const v = result[field] as { url?: string } | { url?: string }[] | undefined;
   if (Array.isArray(v)) return v[0]?.url ?? null;
   return v?.url ?? null;
@@ -110,6 +119,9 @@ export const falProvider: Provider = {
         input = { text: gen.prompt, voice: p.voice };
         step = "tts";
         break;
+      case "story":
+        if (!ref) return { state: "failed", error: "A character or image is required." };
+        return startStory(gen, ref);
       default:
         return { state: "failed", error: `fal can't run ${gen.tool}` };
     }
@@ -118,6 +130,7 @@ export const falProvider: Provider = {
   },
 
   async poll(gen): Promise<StepResult> {
+    if (gen.tool === "story") return pollStory(gen);
     const st = gen.provider_state as { step: string; model: string; job: Submitted; ref: string | null; lastPoll?: number };
     if (st.lastPoll && Date.now() - st.lastPoll < 3000) return { state: "running", provider_state: st };
     const c = await check(st.job);

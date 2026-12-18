@@ -12,6 +12,7 @@ const rows = [
   ...P.VIDEO_SECONDS.flatMap((s) =>
     Object.entries(P.VIDEO_QUALITIES).map(([q, v]) => [`Video ${q} ${s}s`, P.videoCredits(q, s), v.perSec * s])),
   ...P.TALK_SECONDS.map((s) => [`Talking ${s}s`, P.talkingCredits(s), (P.COSTS.talkingPerSec + P.COSTS.ttsPerSec) * s]),
+  ...[15, 30, 60, 65, 90].map((s) => [`Full video ${s}s`, P.storyCredits(s), P.storyCost(s)]),
   ["Prompt helper message", P.AGENT_CREDITS, P.COSTS.agentMessage],
 ];
 let ok = true;

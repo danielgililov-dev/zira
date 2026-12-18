@@ -152,7 +152,12 @@ export function ResultPanel({ gen, busy, error, children }: { gen: Generation | 
             <div className="h-2 overflow-hidden rounded-full bg-line">
               <div className="progress-shimmer bg-grad h-full w-full" />
             </div>
-            <p className="mt-3 text-center text-sm text-muted">This usually takes under a minute. You can leave this page; it&apos;ll be in My creations.</p>
+            {typeof gen?.provider_state?.progress === "string" && (
+              <p className="mt-3 text-center font-semibold">{gen.provider_state.progress}</p>
+            )}
+            <p className="mt-3 text-center text-sm text-muted">
+              {gen?.tool === "story" ? "A full video takes a few minutes." : "This usually takes under a minute."} You can leave this page; it&apos;ll be in My creations.
+            </p>
           </div>
         </div>
       )}

@@ -4,8 +4,8 @@ import { getProvider } from "./ai";
 import { ASPECTS, CHARACTER_BASES, CHARACTER_STYLES, VOICES } from "./ai/prompts";
 import { persistOutput } from "./files";
 import {
-  CHARS_PER_SEC, CHARACTER_CREDITS, IMAGE_CREDITS, PROMPT_MAX, TALK_SECONDS, VIDEO_QUALITIES, VIDEO_SECONDS,
-  talkingCredits, videoCredits, type ToolKey,
+  CHARS_PER_SEC, CHARACTER_CREDITS, IMAGE_CREDITS, PROMPT_MAX, STORY_MAX, STORY_MIN, STORY_PROMPT_MAX, STORY_STEP,
+  TALK_SECONDS, VIDEO_QUALITIES, VIDEO_SECONDS, storyCredits, storyScenes, talkingCredits, videoCredits, type ToolKey,
 } from "./plans";
 import { checkPrompt } from "./safety";
 import { isOwner, type SessionUser } from "./session";
@@ -41,7 +41,7 @@ function pick<T extends string>(v: unknown, allowed: readonly T[], fallback: T):
 /** Validates a request and works out its price on the server. Never trusts a price from the browser. */
 export function checkRequest(body: GenRequest): Checked {
   const tool = body.tool;
-  const prompt = String(body.prompt ?? "").trim().slice(0, PROMPT_MAX);
+  const prompt = String(body.prompt ?? "").trim().slice(0, tool === "story" ? STORY_PROMPT_MAX : PROMPT_MAX);
   const p = body.params ?? {};
   const refId = typeof p.refId === "string" && /^[\w-]{1,64}$/.test(p.refId) ? p.refId : null;
   const uploadUrl = typeof p.uploadUrl === "string" && isOwnFileUrl(p.uploadUrl) ? p.uploadUrl : null;
@@ -75,6 +75,18 @@ export function checkRequest(body: GenRequest): Checked {
       }
       if (!refId && !uploadUrl) throw new GenError("Pick a character or image to make talk, or upload one.");
       return { tool, prompt, name: null, params: { seconds, voice, refId, uploadUrl }, credits: talkingCredits(seconds), refId, uploadUrl };
+    }
+    case "story": {
+      const raw = Math.round(Number(p.seconds) / STORY_STEP) * STORY_STEP;
+      const seconds = Number.isFinite(raw) ? Math.min(STORY_MAX, Math.max(STORY_MIN, raw)) : 30;
+      const voice = pick(p.voice, Object.keys(VOICES) as (keyof typeof VOICES)[], "Aria");
+      const aspect = pick(p.aspect, ["9:16", "16:9"] as const, "9:16");
+      const captions = p.captions !== false;
+      if (!refId && !uploadUrl) throw new GenError("Pick the character who stars in it, or upload a picture.");
+      return {
+        tool, prompt, name: null, params: { seconds, scenes: storyScenes(seconds), voice, aspect, captions, refId, uploadUrl },
+        credits: storyCredits(seconds), refId, uploadUrl,
+      };
     }
     default:
       throw new GenError("Unknown tool.");
@@ -144,19 +156,36 @@ export async function refund(userId: string, gen: Generation) {
 }
 
 const MAX_RUNTIME_MS = 30 * 60 * 1000;
+const STORY_MAX_RUNTIME_MS = 60 * 60 * 1000;
+const LEASE_MS = 90_000;
 
-/** Brings a running job up to date. Called when the browser polls for it. */
+/**
+ * Brings a running job up to date. Called when the browser polls for it.
+ * Only one request at a time may advance a job (two open tabs must never submit the same paid step twice): the poll first
+ * takes a short lease with a write that only succeeds if nobody else changed the job since it was read.
+ */
 export async function refreshGeneration(userId: string, gen: Generation): Promise<Generation> {
   if (gen.status !== "running" && gen.status !== "queued") return gen;
-  if (Date.now() - new Date(gen.created_at).getTime() > MAX_RUNTIME_MS) {
+  const limit = gen.tool === "story" ? STORY_MAX_RUNTIME_MS : MAX_RUNTIME_MS;
+  if (Date.now() - new Date(gen.created_at).getTime() > limit) {
     return fail(userId, gen, "This took too long and was stopped. Your credits were refunded.");
   }
+  if (Number(gen.provider_state.leaseUntil ?? 0) > Date.now()) return gen;
+  const store = getStore();
+  const leased = await store.updateGenerationIf(gen.id, gen.updated_at, {
+    provider_state: { ...gen.provider_state, leaseUntil: Date.now() + LEASE_MS },
+  });
+  if (!leased) return (await store.getGeneration(userId, gen.id)) ?? gen;
+  const { leaseUntil: _lease, ...state } = leased.provider_state;
+  void _lease;
+  const current = { ...leased, provider_state: state };
   try {
-    const step = await getProvider(gen.provider).poll(gen);
-    return await applyStep(userId, gen, step);
+    const step = await getProvider(current.provider).poll(current);
+    return await applyStep(userId, current, step);
   } catch (e) {
     console.error("generation poll", gen.id, e);
     await alert("ai-poll", `Checking a ${gen.tool} job failed: ${String(e).slice(0, 200)}`);
-    return gen; // try again on the next poll
+    // Release the lease so the next poll retries.
+    return store.updateGeneration(gen.id, { provider_state: state });
   }
 }
