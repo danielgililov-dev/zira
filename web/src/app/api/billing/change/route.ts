@@ -33,8 +33,9 @@ async function dropSchedule(stripe: Stripe, sub: Stripe.Subscription) {
 
 /** A cancel can be stored either way; clear both. */
 async function clearCancel(stripe: Stripe, sub: Stripe.Subscription) {
-  if (!sub.cancel_at && !sub.cancel_at_period_end) return;
-  await stripe.subscriptions.update(sub.id, { cancel_at: "", cancel_at_period_end: false });
+  // Stripe accepts only one of the two per request.
+  if (sub.cancel_at_period_end) await stripe.subscriptions.update(sub.id, { cancel_at_period_end: false });
+  else if (sub.cancel_at) await stripe.subscriptions.update(sub.id, { cancel_at: "" });
 }
 
 export async function POST(req: NextRequest) {
