@@ -13,6 +13,8 @@ create table if not exists public.profiles (
   stripe_subscription_id text,
   current_period_end timestamptz,
   cancel_at timestamptz,                 -- set when the user cancelled: the plan ends then instead of renewing
+  next_plan text,                        -- a downgrade scheduled for the next renewal, and when it happens
+  next_plan_at timestamptz,
   monthly_credits integer not null default 0 check (monthly_credits >= 0), -- reset every paid month
   bonus_credits integer not null default 0 check (bonus_credits >= 0),     -- signup gift, refunds; never expire
   granted_plan text,                     -- plan whose credits this month's grant was sized for (upgrade top-ups)
@@ -53,6 +55,8 @@ create index if not exists generations_user on public.generations (user_id, crea
 
 alter table public.profiles add column if not exists granted_plan text;
 alter table public.profiles add column if not exists cancel_at timestamptz;
+alter table public.profiles add column if not exists next_plan text;
+alter table public.profiles add column if not exists next_plan_at timestamptz;
 
 alter table public.profiles enable row level security;
 alter table public.credit_ledger enable row level security;

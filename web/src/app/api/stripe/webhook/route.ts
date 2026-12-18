@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type Stripe from "stripe";
 import { alert } from "@/lib/alert";
 import { getStripe, planFromLookupKey } from "@/lib/billing";
-import { PLAN_BY_KEY } from "@/lib/plans";
+import { PLAN_BY_KEY, type PlanKey } from "@/lib/plans";
 import { getStore, type Profile } from "@/lib/store";
 
 async function userFor(customer: string, metaUser?: string | null): Promise<Profile> {
@@ -13,8 +13,25 @@ async function userFor(customer: string, metaUser?: string | null): Promise<Prof
   return p;
 }
 
+const iso = (t: number | null | undefined) => (t ? new Date(t * 1000).toISOString() : null);
+
+/** The next plan a subscription schedule will switch to (the portal schedules downgrades for the renewal). */
+async function scheduledChange(stripe: Stripe, sub: Stripe.Subscription, current: PlanKey | null) {
+  if (!sub.schedule) return { next_plan: null, next_plan_at: null };
+  const id = typeof sub.schedule === "string" ? sub.schedule : sub.schedule.id;
+  const sched = await stripe.subscriptionSchedules.retrieve(id, { expand: ["phases.items.price"] });
+  const now = Math.floor(Date.now() / 1000);
+  for (const phase of sched.phases) {
+    if (phase.start_date <= now) continue;
+    const price = phase.items[0]?.price;
+    const plan = planFromLookupKey(typeof price === "object" && price && "lookup_key" in price ? price.lookup_key : null);
+    if (plan && plan !== current) return { next_plan: plan, next_plan_at: iso(phase.start_date) };
+  }
+  return { next_plan: null, next_plan_at: null };
+}
+
 /** Mirrors the subscription's plan and status onto the profile. Credits are added by invoice.paid only. */
-async function syncSubscription(sub: Stripe.Subscription, fallbackUserId?: string | null) {
+async function syncSubscription(stripe: Stripe, sub: Stripe.Subscription, fallbackUserId?: string | null) {
   const customer = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
   const p = await userFor(customer, sub.metadata?.user_id || fallbackUserId);
   const item = sub.items.data[0];
@@ -22,13 +39,15 @@ async function syncSubscription(sub: Stripe.Subscription, fallbackUserId?: strin
   const periodEnd = item?.current_period_end ?? null;
   // The portal's "cancel" sets cancel_at to the period end; older flows set cancel_at_period_end instead.
   const endsAt = sub.cancel_at ?? (sub.cancel_at_period_end ? periodEnd : null);
+  const change = sub.status === "canceled" ? { next_plan: null, next_plan_at: null } : await scheduledChange(stripe, sub, plan);
   await getStore().updateProfile(p.id, {
     ...(plan ? { plan } : {}),
     stripe_customer_id: customer,
     stripe_subscription_id: sub.id,
     subscription_status: sub.status,
-    current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
-    cancel_at: endsAt ? new Date(endsAt * 1000).toISOString() : null,
+    current_period_end: iso(periodEnd),
+    cancel_at: iso(endsAt),
+    ...change,
   });
 }
 
@@ -81,7 +100,7 @@ export async function POST(req: NextRequest) {
         const s = event.data.object;
         if (s.mode === "subscription" && s.subscription) {
           const subId = typeof s.subscription === "string" ? s.subscription : s.subscription.id;
-          await syncSubscription(await stripe.subscriptions.retrieve(subId), s.client_reference_id);
+          await syncSubscription(stripe, await stripe.subscriptions.retrieve(subId), s.client_reference_id);
         }
         break;
       }
@@ -90,8 +109,18 @@ export async function POST(req: NextRequest) {
       case "customer.subscription.deleted":
       case "customer.subscription.paused":
       case "customer.subscription.resumed":
-        await syncSubscription(event.data.object);
+        await syncSubscription(stripe, event.data.object);
         break;
+      // A plan change scheduled for the renewal (or one undone) lives on the schedule, not the subscription.
+      case "subscription_schedule.created":
+      case "subscription_schedule.updated":
+      case "subscription_schedule.released":
+      case "subscription_schedule.canceled": {
+        const s = event.data.object;
+        const subId = s.subscription ?? s.released_subscription;
+        if (subId) await syncSubscription(stripe, await stripe.subscriptions.retrieve(typeof subId === "string" ? subId : subId.id));
+        break;
+      }
       case "invoice.paid":
         await grantForInvoice(stripe, event.data.object);
         break;
