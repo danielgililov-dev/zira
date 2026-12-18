@@ -1,6 +1,7 @@
 import "server-only";
 import type { Generation } from "../store";
 import { FAL_MODELS, check, firstUrl, submit, type Submitted } from "./fal";
+import { userScript, type ScriptLine } from "../story-script";
 import type { StepResult } from "./types";
 
 /**
@@ -122,14 +123,52 @@ function voiceOverClip(s: Scene) {
   return submit(FAL_MODELS.sceneClip, { prompt: motionPrompt(s), image_url: s.image, duration: seconds });
 }
 
+const SCRIPTED = `You plan the shots for a short vertical video starring one original character. The user wrote the script:
+one scene per numbered line, in order, spoken word for word. Do not change, add or drop any line.
+Reply with JSON only, no code fences: {"scenes":[{"visual":"...","talk":true}]} with exactly one entry per numbered line.
+- "talk": true when the character says the line on screen to camera; false for an action scene where it is voice-over.
+  Follow the user's description in brackets (e.g. "voice-over", running, travelling). Use talk for most scenes.
+- "visual": one sentence for that scene's image and motion, built from the user's bracketed description: setting,
+  action, framing, lighting. Same character, outfit and art style throughout; vary the shots. When talk is true, frame
+  the character facing the camera, medium close-up, face clearly visible. If a note, sign or card is shown, put the exact
+  words it shows (taken from the line) in quotes. No logos or real people.
+Never depict real, identifiable people, minors in any suggestive context, sexual content or graphic violence.`;
+
+/** With a user-written script the spoken words come from the user, never from the model. */
+function applyScript(text: string, script: ScriptLine[]): Scene[] | null {
+  const planned = parsePlanLoose(text);
+  return script.map((s, i) => ({
+    line: s.line,
+    visual: planned?.[i]?.visual || s.hint || "the character in a fitting setting",
+    talk: planned?.[i] ? planned[i].talk : !/voice-?over/i.test(s.hint ?? ""),
+  }));
+}
+
+function parsePlanLoose(text: string): { visual: string; talk: boolean }[] | null {
+  const m = /\{[\s\S]*\}/.exec(text);
+  if (!m) return null;
+  try {
+    const raw = (JSON.parse(m[0]) as { scenes?: unknown[] }).scenes;
+    if (!Array.isArray(raw)) return null;
+    return raw.map((x) => x as Record<string, unknown>).map((x) => ({ visual: cut(x.visual, 400), talk: x.talk !== false }));
+  } catch {
+    return null;
+  }
+}
+
 export async function startStory(gen: Generation, ref: string): Promise<StepResult> {
   const n = Number(gen.params.scenes);
+  const script = userScript(gen.prompt);
   const job = await submit(FAL_MODELS.storyPlanner, {
     model: FAL_MODELS.storyPlannerModel,
-    system_prompt: PLANNER.replace("about N scenes", `about ${n} scenes`)
-      .replace("at most MAX", `at most ${n + 1}`)
-      .replace("about CHARS", `about ${Math.round(Number(gen.params.seconds) * 13)}`),
-    prompt: `Idea: ${gen.prompt}`,
+    system_prompt: script.length
+      ? SCRIPTED
+      : PLANNER.replace("about N scenes", `about ${n} scenes`)
+          .replace("at most MAX", `at most ${n + 1}`)
+          .replace("about CHARS", `about ${Math.round(Number(gen.params.seconds) * 13)}`),
+    prompt: script.length
+      ? `${gen.prompt}\n\nThere are ${script.length} numbered lines, so return exactly ${script.length} scenes.`
+      : `Idea: ${gen.prompt}`,
     max_tokens: 2500,
     temperature: 0.7,
   });
@@ -224,7 +263,9 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
     const c = await check(st.plan!);
     if ("failed" in c) return { state: "failed", error: "Writing the scenes failed." };
     if (!c.done) return running();
-    const scenes = parsePlan(String(c.result.output ?? ""), p.scenes + 1);
+    const script = userScript(gen.prompt);
+    const output = String(c.result.output ?? "");
+    const scenes = script.length ? applyScript(output, script) : parsePlan(output, p.scenes + 1);
     if (!scenes) return { state: "failed", error: "The scene writer returned something unusable." };
     st.scenes = scenes;
     // Start every scene's voice and start frame at once.

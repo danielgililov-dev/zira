@@ -8,6 +8,7 @@ import {
   TALK_SECONDS, VIDEO_QUALITIES, VIDEO_SECONDS, storyCredits, storyScenes, talkingCredits, videoCredits, type ToolKey,
 } from "./plans";
 import { checkPrompt } from "./safety";
+import { userScript } from "./story-script";
 import { isOwner, type SessionUser } from "./session";
 import { getStore, type Generation } from "./store";
 
@@ -83,6 +84,17 @@ export function checkRequest(body: GenRequest): Checked {
       const aspect = pick(p.aspect, ["9:16", "16:9"] as const, "9:16");
       const captions = p.captions !== false;
       if (!refId && !uploadUrl) throw new GenError("Pick the character who stars in it, or upload a picture.");
+      const script = userScript(prompt);
+      const maxScenes = storyScenes(seconds) + 1;
+      if (script.length > maxScenes) {
+        throw new GenError(`Your script has ${script.length} scenes; a ${seconds}-second video fits up to ${maxScenes}. Pick a longer video or merge some lines.`);
+      }
+      const tooLong = script.findIndex((l) => l.line.length > 150);
+      if (tooLong >= 0) throw new GenError(`Line ${tooLong + 1} is too long for one scene (150 characters max). Split it into two lines.`);
+      const spoken = script.reduce((n, l) => n + l.line.length, 0);
+      if (spoken > seconds * 15) {
+        throw new GenError(`Your lines take longer to say than ${seconds} seconds. Pick a longer video or shorten them.`);
+      }
       return {
         tool, prompt, name: null, params: { seconds, scenes: storyScenes(seconds), voice, aspect, captions, refId, uploadUrl },
         credits: storyCredits(seconds), refId, uploadUrl,
