@@ -69,9 +69,11 @@ export const COSTS = {
   ttsPerSec: 0.002, // ElevenLabs Multilingual v2 on fal: $0.10 per 1,000 characters; at ≤12 chars/s that is ≤ $0.0012/s
   // Full video ("story"), checked on fal's model pages 18 December 2026:
   sceneImage: 0.08, // Nano Banana 2 edit at 1K: one start frame per scene, with the character as reference
-  sceneClip10: 0.32, // Hailuo 2.3 Fast Standard image-to-video: $0.32 per 10 s clip ($0.19 per 6 s)
-  lipsync: 0.14, // Kling LipSync audio-to-video: $0.014 per video second, rounded up to 5 s, so a 10 s clip is $0.14
-  sceneVoice: 0.026, // ElevenLabs: ≤130 characters a scene at $0.10/1k, twice in case a line is re-read faster
+  sceneVoice: 0.026, // ElevenLabs: ≤145 characters a scene at $0.10/1k, twice in case a line is re-read faster
+  // Talking scenes: Kling AI Avatar v2 Standard, billed on the audio length (talkingPerSec above).
+  // Action scenes: Hailuo 2.3 Fast, $0.19 per 6 s / $0.32 per 10 s clip, cut to the line. At most a third of scenes, and
+  // they replace avatar seconds, so each costs at most this much more than the avatar would have:
+  actionSceneExtra: 0.04,
   storyPlan: 0.01, // fal any-llm (Gemini 2.5 Flash, standard rate): one short script, well under a cent
   captionsPerMin: 0.03, // fal auto-subtitle: $0.03 per minute (counted per started minute here); joining clips is free
   agentMessage: 0.04, // Claude Opus 5.5 ($4 in / $20 out per million tokens): worst case, max_tokens 1200 + capped history
@@ -103,12 +105,21 @@ export const STORY_MAX = 90;
 export const STORY_STEP = 5;
 export const STORY_PROMPT_MAX = 1500;
 export function storyScenes(seconds: number) {
-  return Math.ceil(seconds / 10);
+  return Math.ceil(seconds / 9);
 }
-/** Priced as if every scene is a 10 s lip-synced clip (the most expensive case); captions are always included. */
+/**
+ * The video is as long as its spoken lines (the planner writes ~13 characters a second, read at ~15), so speech is priced
+ * at the chosen length + 5%. Scene costs assume the planner's maximum of one extra scene.
+ */
 export function storyCost(seconds: number) {
-  const scene = COSTS.sceneImage + COSTS.sceneClip10 + COSTS.lipsync + COSTS.sceneVoice;
-  return storyScenes(seconds) * scene + COSTS.storyPlan + COSTS.captionsPerMin * Math.ceil(seconds / 60);
+  const scenes = storyScenes(seconds) + 1;
+  return (
+    scenes * (COSTS.sceneImage + COSTS.sceneVoice) +
+    Math.ceil(scenes / 3) * COSTS.actionSceneExtra +
+    seconds * 1.05 * COSTS.talkingPerSec +
+    COSTS.storyPlan +
+    COSTS.captionsPerMin * Math.ceil(seconds / 60)
+  );
 }
 export function storyCredits(seconds: number) {
   return creditsFor(storyCost(seconds));

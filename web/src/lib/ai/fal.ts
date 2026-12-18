@@ -25,7 +25,6 @@ export const FAL_MODELS = {
   storyPlanner: "fal-ai/any-llm",
   storyPlannerModel: process.env.FAL_STORY_LLM || "google/gemini-2.5-flash",
   sceneClip: process.env.FAL_MODEL_SCENE_CLIP || "fal-ai/minimax/hailuo-2.3-fast/standard/image-to-video",
-  lipsync: process.env.FAL_MODEL_LIPSYNC || "fal-ai/kling-video/lipsync/audio-to-video",
   muxAudio: "fal-ai/ffmpeg-api/merge-audio-video",
   joinVideos: "fal-ai/ffmpeg-api/merge-videos",
   captions: "fal-ai/workflow-utilities/auto-subtitle",

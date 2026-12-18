@@ -7,16 +7,19 @@ import type { StepResult } from "./types";
  * Full video ("story"): one prompt becomes a finished video with scenes, a human voice, lip-sync and captions.
  *
  *   1. plan      a small LLM splits the prompt into scenes: what we see + the spoken line
- *   2. scenes    per scene, in parallel: voice (ElevenLabs) + start frame with the character (Nano Banana 2 edit)
- *                → 6 or 10 s clip sized to the line (Hailuo 2.3 Fast) → lip-sync the line onto the clip (Kling
- *                LipSync); scenes without a visible speaker, or where lip-sync fails, get the line as voice-over
+ *   2. scenes    per scene, in parallel: voice (ElevenLabs) + start frame with the character (Nano Banana 2 edit), then
+ *                - talking scenes: Kling AI Avatar animates the frame FROM the voice, so the lips follow the audio and
+ *                  the clip ends exactly when the line ends (no dead air)
+ *                - action scenes: a 6 or 10 s clip (Hailuo 2.3 Fast) with the line as voice-over, cut to the line's length
+ *                  (also the fallback if the avatar fails)
  *   3. join      clips joined in order (free ffmpeg endpoint)
  *   4. captions  word-by-word captions burned in (auto-subtitle)
  *
  * Every step is a fal queue job; each browser poll advances whatever is ready, so no request waits on a model.
  */
 
-const LINE_MAX = 125; // ~9.5 s of speech: fits a 10 s clip
+const LINE_MAX = 125; // ~9 s of speech
+const VOICE_SPEED = 1.05; // a touch quicker than default: social videos feel slow at 1.0
 const SHORT_CLIP_MAX_SEC = 5.5; // lines up to this long get a 6 s clip
 
 interface Scene {
@@ -31,7 +34,7 @@ interface Scene {
   image?: string;
   clip?: Submitted;
   video?: string;
-  sync?: Submitted;
+  avatar?: Submitted;
   mux?: Submitted;
   final?: string;
   voiceOver?: boolean; // lip-sync was skipped or failed
@@ -51,15 +54,18 @@ interface StoryState {
 }
 
 const PLANNER = `You write short vertical videos for social media, starring one original character.
-Turn the user's idea into exactly N scenes, in story order. Reply with JSON only, no code fences:
+Turn the user's idea into about N scenes (at most MAX), in story order, with about CHARS characters of spoken lines in
+total. If the user numbered their scenes or wrote their lines, keep exactly their scenes, one per line, in their order.
+Reply with JSON only, no code fences:
 {"scenes":[{"visual":"...","line":"...","talk":true}]}
 - "line": what is heard in that scene, 40-${LINE_MAX} characters, natural spoken English. If the user wrote the exact words,
   use their words, split across scenes. Together the lines tell the whole story, with a strong hook in scene 1.
-- "talk": true when the character is on screen saying the line to camera (use for most scenes); false for a scene where the
-  line is voice-over over action (the character's face may not be visible).
+- "talk": true when the character is on screen saying the line to camera; false for an action scene where the line is
+  voice-over (e.g. running, travelling). Use talk for at least two thirds of the scenes.
 - "visual": one sentence for the image and motion of that scene: setting, action, framing, lighting. Keep the same
   character, outfit and art style in every scene; vary the shots. When talk is true, frame the character facing the camera,
-  medium close-up, face clearly visible. No on-screen text, logos or other real people.
+  medium close-up, face clearly visible. If a note, sign or card is shown, put the exact words it shows in quotes in
+  the visual (use the user's words). No logos or real people.
 Never depict real, identifiable people, minors in any suggestive context, sexual content or graphic violence.`;
 
 function cut(s: unknown, max: number) {
@@ -98,22 +104,31 @@ function speechSeconds(result: Record<string, unknown>, text: string): number {
 function scenePrompt(s: Scene, aspect: string) {
   return (
     `Using the character from the reference image (same face, hairstyle, outfit, proportions and art style): ${s.visual}` +
-    (s.talk ? " They face the camera, medium close-up, face and mouth clearly visible." : "") +
-    ` Single cinematic ${aspect} frame, no text, no watermark.`
+    (s.talk ? " They face the camera, medium close-up, face and mouth clearly visible, mouth gently closed." : "") +
+    ` Single cinematic ${aspect} frame. No captions, subtitles or watermark; any written note shows exactly the quoted words, spelled correctly.`
   );
 }
 
 function motionPrompt(s: Scene) {
-  return s.talk
-    ? `${s.visual} The character looks into the camera and talks naturally, with expressive face and small hand gestures. Steady camera, face clearly visible.`
-    : `${s.visual} Smooth natural motion, cinematic camera.`;
+  return `${s.visual} Smooth natural motion, cinematic camera. Nobody speaks; mouths stay closed.`;
+}
+
+function avatarPrompt(s: Scene) {
+  return `Talking to camera with natural, expressive facial expressions and small hand gestures, matching the mood: ${s.visual}`;
+}
+
+function voiceOverClip(s: Scene) {
+  const seconds = (s.dur ?? 10) <= SHORT_CLIP_MAX_SEC ? "6" : "10";
+  return submit(FAL_MODELS.sceneClip, { prompt: motionPrompt(s), image_url: s.image, duration: seconds });
 }
 
 export async function startStory(gen: Generation, ref: string): Promise<StepResult> {
   const n = Number(gen.params.scenes);
   const job = await submit(FAL_MODELS.storyPlanner, {
     model: FAL_MODELS.storyPlannerModel,
-    system_prompt: PLANNER.replace("exactly N scenes", `exactly ${n} scenes`),
+    system_prompt: PLANNER.replace("about N scenes", `about ${n} scenes`)
+      .replace("at most MAX", `at most ${n + 1}`)
+      .replace("about CHARS", `about ${Math.round(Number(gen.params.seconds) * 13)}`),
     prompt: `Idea: ${gen.prompt}`,
     max_tokens: 2500,
     temperature: 0.7,
@@ -134,9 +149,9 @@ async function advanceScene(s: Scene, i: number, all: Scene[], voice: string): P
       if (!audio) return "voice: no audio";
       const dur = speechSeconds(c.result, s.line);
       if (dur > 9.8 && !s.sped) {
-        // Too long for a 10 s clip: read it again a little faster (ElevenLabs allows up to 1.2×).
+        // Too long for a scene (and for a 10 s action clip): read it again a little faster (ElevenLabs allows up to 1.2×).
         s.sped = true;
-        s.tts = await submit(FAL_MODELS.tts, ttsInput(s, i, all, voice, Math.min(1.2, (dur / 9.5) * 1.02)));
+        s.tts = await submit(FAL_MODELS.tts, ttsInput(s, i, all, voice, Math.min(1.2, VOICE_SPEED * (dur / 9.5) * 1.02)));
       } else {
         s.audio = audio;
         s.dur = dur;
@@ -151,9 +166,20 @@ async function advanceScene(s: Scene, i: number, all: Scene[], voice: string): P
       if (!s.image) return "start frame: no image";
     }
   }
-  if (s.audio && s.image && !s.clip) {
-    const seconds = (s.dur ?? 10) <= SHORT_CLIP_MAX_SEC ? "6" : "10";
-    s.clip = await submit(FAL_MODELS.sceneClip, { prompt: motionPrompt(s), image_url: s.image, duration: seconds });
+  if (s.audio && s.image && !s.avatar && !s.clip) {
+    if (s.talk && (s.dur ?? 0) >= 1) s.avatar = await submit(FAL_MODELS.avatar, { image_url: s.image, audio_url: s.audio, prompt: avatarPrompt(s) });
+    else s.clip = await voiceOverClip(s);
+  }
+  if (s.avatar && !s.final && !s.clip) {
+    const c = await check(s.avatar);
+    if ("failed" in c || (c.done && !firstUrl(c.result, "video"))) {
+      // Keep the scene as voice-over over a moving shot rather than fail the whole video.
+      console.warn("story avatar fell back to voice-over", "failed" in c ? c.failed : "no video");
+      s.voiceOver = true;
+      s.clip = await voiceOverClip(s);
+    } else if (c.done) {
+      s.final = firstUrl(c.result, "video")!;
+    }
   }
   if (s.clip && !s.video) {
     const c = await check(s.clip);
@@ -161,20 +187,8 @@ async function advanceScene(s: Scene, i: number, all: Scene[], voice: string): P
     if (c.done) {
       s.video = firstUrl(c.result, "video") ?? undefined;
       if (!s.video) return "clip: no video";
-      if (s.talk && (s.dur ?? 0) >= 2) s.sync = await submit(FAL_MODELS.lipsync, { video_url: s.video, audio_url: s.audio });
-      else s.mux = await submit(FAL_MODELS.muxAudio, { video_url: s.video, audio_url: s.audio, video_fill: "freeze" });
-    }
-  }
-  if (s.sync && !s.final) {
-    const c = await check(s.sync);
-    if ("failed" in c || (c.done && !firstUrl(c.result, "video"))) {
-      // No face found, odd size, …: keep the scene with the line as voice-over rather than fail the whole video.
-      console.warn("story lipsync fell back to voice-over", "failed" in c ? c.failed : "no video");
-      s.sync = undefined;
-      s.voiceOver = true;
+      // The clip is cut to the line's length, so a scene never runs on in silence.
       s.mux = await submit(FAL_MODELS.muxAudio, { video_url: s.video, audio_url: s.audio, video_fill: "freeze" });
-    } else if (c.done) {
-      s.final = firstUrl(c.result, "video")!;
     }
   }
   if (s.mux && !s.final) {
@@ -188,7 +202,7 @@ async function advanceScene(s: Scene, i: number, all: Scene[], voice: string): P
   return null;
 }
 
-function ttsInput(s: Scene, i: number, all: Scene[], voice: string, speed = 1) {
+function ttsInput(s: Scene, i: number, all: Scene[], voice: string, speed = VOICE_SPEED) {
   return {
     text: s.line,
     voice,
@@ -210,7 +224,7 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
     const c = await check(st.plan!);
     if ("failed" in c) return { state: "failed", error: "Writing the scenes failed." };
     if (!c.done) return running();
-    const scenes = parsePlan(String(c.result.output ?? ""), p.scenes);
+    const scenes = parsePlan(String(c.result.output ?? ""), p.scenes + 1);
     if (!scenes) return { state: "failed", error: "The scene writer returned something unusable." };
     st.scenes = scenes;
     // Start every scene's voice and start frame at once.
@@ -265,8 +279,9 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
       stroke_width: 3,
       words_per_subtitle: 3,
       enable_animation: true,
+      // y_offset must be -200…200 (a value of 300 was rejected). Vertical: just below the middle, clear of the face.
       position: p.aspect === "9:16" ? "center" : "bottom",
-      ...(p.aspect === "9:16" ? { y_offset: 300 } : {}),
+      y_offset: p.aspect === "9:16" ? 200 : 0,
     });
     st.stage = "captions";
     st.progress = "Adding captions…";
