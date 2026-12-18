@@ -28,11 +28,12 @@ Credit prices are computed from provider cost in `web/src/lib/plans.ts`: the che
 even if every subscriber spends every credit. Run `node scripts/check-margins.mjs` after changing any cost or price.
 Provider prices were checked on 18 December 2026 (fal model pages and README via search, Anthropic's pricing page):
 Nano Banana Pro $0.15/image (1K-2K), Nano Banana 2 $0.08/image (1K), Kling 2.5 Turbo Pro $0.07/s, Seedance 2.0 Fast
-$0.2419/s (720p), ElevenLabs Multilingual v2 ~$0.10-0.13 per 1,000 characters, Kling AI Avatar v2 Standard
+$0.2419/s (720p), ElevenLabs Multilingual v2 $0.10 per 1,000 characters, Kling AI Avatar v2 Standard
 $0.0562/s, Claude Opus 5.5 $4 / $20 per million tokens. Premium video sits at exactly 70%: if Seedance's price rises,
 the margin check fails and its credits must go up. Talking-video scripts are capped at 12 characters per second
-because lip-sync is billed on audio length. Still to confirm on fal.ai itself before going live: each model's input
-field names (the build machine couldn't open fal.ai).
+because lip-sync is billed on audio length. All prices and each model's input fields were confirmed on fal.ai's own
+model pages and API schemas in December 2026. Seedance bills by video tokens (width x height x seconds x 24 / 1024 at
+$0.0112 per 1,000), which is $0.2419/s for a 1280x720 clip; a start image with a very wide shape could cost slightly more.
 
 A character plus a 5-second Standard video = 36 credits, so Plus covers 33 of them (the same as Tezu's Plus).
 

@@ -66,7 +66,7 @@ export const COSTS = {
   videoStandardPerSec: 0.07, // Kling 2.5 Turbo Pro image-to-video: $0.07/s ($0.35 for 5 s)
   videoPremiumPerSec: 0.2419, // Seedance 2.0 Fast image-to-video: $0.2419/s at 720p
   talkingPerSec: 0.0562, // Kling AI Avatar v2 Standard: $0.0562/s, billed on the audio length
-  ttsPerSec: 0.002, // ElevenLabs Multilingual v2: ~$0.10 (up to $0.13) per 1,000 characters, at ≤12 chars/s ≈ $0.0016/s
+  ttsPerSec: 0.002, // ElevenLabs Multilingual v2 on fal: $0.10 per 1,000 characters; at ≤12 chars/s that is ≤ $0.0012/s
   agentMessage: 0.04, // Claude Opus 5.5 ($4 in / $20 out per million tokens): worst case, max_tokens 1200 + capped history
 } as const;
 

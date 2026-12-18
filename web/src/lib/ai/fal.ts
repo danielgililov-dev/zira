@@ -1,14 +1,15 @@
 import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { DATA_DIR } from "../datadir";
 import { characterSheetPrompt, imagePrompt, videoPrompt, type CharacterBase, type CharacterStyle } from "./prompts";
 import type { Provider, StepResult } from "./types";
 
 /**
  * fal.ai queue API (https://queue.fal.run). PAID: only used when ZIRA_AI_LIVE=1 and FAL_KEY is set.
  *
- * Model ids and input fields below were taken from fal's model pages in December 2026. Check each page once
- * before switching live (ids, field names and prices change); any id can be overridden with an env var
+ * Model ids and input fields were checked against each model's OpenAPI schema on fal.ai in December 2026
+ * (fal.ai/api/openapi/queue/openapi.json?endpoint_id=<model>). Any id can be overridden with an env var
  * (FAL_MODEL_CHARACTER, FAL_MODEL_IMAGE, ...) without a code change.
  */
 export const FAL_MODELS = {
@@ -33,7 +34,7 @@ function key() {
 async function publicUrl(url: string): Promise<string> {
   const m = /^\/api\/files\/([\w.-]+)$/.exec(url);
   if (!m) return url;
-  const file = path.join(process.cwd(), ".data", "uploads", m[1]);
+  const file = path.join(DATA_DIR, "uploads", m[1]);
   const buf = await fs.readFile(file);
   const type = m[1].endsWith(".png") ? "image/png" : m[1].endsWith(".webp") ? "image/webp" : "image/jpeg";
   return `data:${type};base64,${buf.toString("base64")}`;
@@ -90,12 +91,13 @@ export const falProvider: Provider = {
         input = {
           prompt: characterSheetPrompt(gen.prompt, p.base as CharacterBase, p.style as CharacterStyle),
           aspect_ratio: "16:9",
+          resolution: "1K", // pinned: 4K costs double
           num_images: 1,
         };
         break;
       case "image":
         model = ref ? FAL_MODELS.imageWithRef : FAL_MODELS.image;
-        input = { prompt: imagePrompt(gen.prompt, Boolean(ref)), aspect_ratio: p.aspect, num_images: 1, ...(ref ? { image_urls: [ref] } : {}) };
+        input = { prompt: imagePrompt(gen.prompt, Boolean(ref)), aspect_ratio: p.aspect, resolution: "1K", num_images: 1, ...(ref ? { image_urls: [ref] } : {}) };
         break;
       case "video":
         if (!ref) return { state: "failed", error: "A start image is required." };
