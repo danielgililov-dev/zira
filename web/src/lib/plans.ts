@@ -56,17 +56,18 @@ export function creditsFor(costUsd: number) {
 export type ToolKey = "character" | "image" | "video" | "talking" | "agent";
 
 /**
- * Provider costs in USD (fal.ai list prices found December 2026; VERIFY on each model page before going live,
- * they change). Each option's credit price is derived from these.
+ * Provider costs in USD, checked 18 December 2026 against fal's model pages / README (via search; fal.ai itself
+ * couldn't be opened from the build machine) and Anthropic's pricing page. Re-check before going live; they change.
+ * Each option's credit price is derived from these.
  */
 export const COSTS = {
-  characterSheet: 0.15, // Nano Banana Pro edit, one multi-angle sheet
-  image: 0.08, // Nano Banana 2, one 1K image
-  videoStandardPerSec: 0.07, // Kling 2.5 Turbo Pro, image-to-video
-  videoPremiumPerSec: 0.2419, // Seedance 2.0 Fast 720p, image-to-video
-  talkingPerSec: 0.0562, // Kling AI Avatar v2 Standard (image + audio → talking video)
-  ttsPerSec: 0.002, // natural voice, ≈ $0.03 per 1,000 characters at ~15 characters/second (estimate)
-  agentMessage: 0.04, // Claude Opus 5.5, low effort: worst case with max_tokens 1200 and a capped history
+  characterSheet: 0.15, // Nano Banana Pro: $0.15/image at 1K-2K (4K is double: never requested)
+  image: 0.085, // Nano Banana 2: $0.08/image at 1K, + buffer for reference edits (high thinking +$0.002)
+  videoStandardPerSec: 0.07, // Kling 2.5 Turbo Pro image-to-video: $0.07/s ($0.35 for 5 s)
+  videoPremiumPerSec: 0.2419, // Seedance 2.0 Fast image-to-video: $0.2419/s at 720p
+  talkingPerSec: 0.0562, // Kling AI Avatar v2 Standard: $0.0562/s, billed on the audio length
+  ttsPerSec: 0.002, // ElevenLabs Multilingual v2: ~$0.10 (up to $0.13) per 1,000 characters, at ≤12 chars/s ≈ $0.0016/s
+  agentMessage: 0.04, // Claude Opus 5.5 ($4 in / $20 out per million tokens): worst case, max_tokens 1200 + capped history
 } as const;
 
 export const VIDEO_QUALITIES = {
@@ -77,8 +78,11 @@ export type VideoQuality = keyof typeof VIDEO_QUALITIES;
 export const VIDEO_SECONDS = [5, 10] as const;
 
 export const TALK_SECONDS = [10, 20, 30] as const;
-/** Speech runs about 15 characters per second; the script is capped so the audio fits the length paid for. */
-export const CHARS_PER_SEC = 15;
+/**
+ * Speech usually runs 14-16 characters per second. The lip-sync model bills by audio length, so scripts are capped at a
+ * slower 12 per second: even a slow voice stays inside the seconds that were paid for.
+ */
+export const CHARS_PER_SEC = 12;
 
 export function videoCredits(quality: VideoQuality, seconds: number) {
   return creditsFor(VIDEO_QUALITIES[quality].perSec * seconds);
