@@ -58,17 +58,19 @@ interface StoryState {
 
 const PLANNER = `You write short vertical videos for social media, starring one original character.
 Turn the user's idea into about N scenes (at most MAX), in story order, with about CHARS characters of spoken lines in
-total. If the user numbered their scenes or wrote their lines, keep exactly their scenes, one per line, in their order.
-Reply with JSON only, no code fences:
+total. Reply with JSON only, no code fences:
 {"scenes":[{"visual":"...","line":"...","talk":true}]}
-- "line": what is heard in that scene, 40-${LINE_MAX} characters, natural spoken English. If the user wrote the exact words,
-  use their words, split across scenes. Together the lines tell the whole story, with a strong hook in scene 1.
+- The idea may be one vague sentence. Then invent a fun, specific mini-story around it: a scroll-stopping hook in scene 1,
+  concrete places and moments, the character's personality, a little tension or surprise, and a twist, punchline or
+  payoff in the last scene. Never pad with filler like "let's get started".
+- "line": what is heard in that scene, 40-${LINE_MAX} characters, sounding like a real creator talking: casual, specific,
+  short sentences. If the user quoted words, use them exactly. Together the lines tell the whole story.
 - "talk": true when the character is on screen saying the line to camera; false for an action scene where the line is
   voice-over (e.g. running, travelling). Use talk for at least two thirds of the scenes.
 - "visual": one sentence for the image and motion of that scene: setting, action, framing, lighting. Keep the same
   character, outfit and art style in every scene; vary the shots. When talk is true, frame the character facing the camera,
   medium close-up, face clearly visible. If a note, sign or card is shown, put the exact words it shows in quotes in
-  the visual (use the user's words). No logos or real people.
+  the visual. No logos or real people.
 Never depict real, identifiable people, minors in any suggestive context, sexual content or graphic violence.`;
 
 function cut(s: unknown, max: number) {
@@ -125,37 +127,80 @@ function voiceOverClip(s: Scene) {
   return submit(FAL_MODELS.sceneClip, { prompt: motionPrompt(s), image_url: s.image, duration: seconds });
 }
 
-const SCRIPTED = `You plan the shots for a short vertical video starring one original character. The user wrote the script:
-one scene per numbered line, in order, spoken word for word. Do not change, add or drop any line.
-Reply with JSON only, no code fences: {"scenes":[{"visual":"...","talk":true}]} with exactly one entry per numbered line.
+const SCRIPTED = `You plan the shots for a short vertical video starring one original character. The user wrote numbered
+script lines; each is spoken word for word, in order. Never change, merge, split or drop a user line.
+Reply with JSON only, no code fences: {"scenes":[...]} where each scene is either
+  {"user":1,"visual":"...","talk":true}            a user line, by its number
+  {"line":"...","visual":"...","talk":true}        a NEW line you write (only when told you may add scenes)
 - "talk": true when the character says the line on screen to camera; false for an action scene where it is voice-over.
   Follow the user's description in brackets (e.g. "voice-over", running, travelling). Use talk for most scenes.
 - "visual": one sentence for that scene's image and motion, built from the user's bracketed description: setting,
   action, framing, lighting. Same character, outfit and art style throughout; vary the shots. When talk is true, frame
   the character facing the camera, medium close-up, face clearly visible. If a note, sign or card is shown, put the exact
   words it shows (taken from the line) in quotes. No logos or real people.
+- New lines (40-${LINE_MAX} characters) must fit the user's story and voice: set it up, bridge gaps, or add a payoff.
 Never depict real, identifiable people, minors in any suggestive context, sexual content or graphic violence.`;
 
-/** With a user-written script the spoken words come from the user, never from the model. */
-function applyScript(text: string, script: ScriptLine[]): Scene[] | null {
-  const planned = parsePlanLoose(text);
-  return script.map((s, i) => ({
+/**
+ * With a user-written script the user's lines are always spoken exactly, in order: the model only adds shots and, for a
+ * short script, extra scenes around them. Anything malformed falls back to one scene per user line.
+ */
+export function applyScript(text: string, script: ScriptLine[], maxScenes: number): Scene[] {
+  const plain = script.map((s) => ({
     line: s.line,
-    visual: planned?.[i]?.visual || s.hint || "the character in a fitting setting",
-    talk: planned?.[i] ? planned[i].talk : !/voice-?over/i.test(s.hint ?? ""),
+    visual: s.hint || "the character in a fitting setting",
+    talk: !/voice-?over/i.test(s.hint ?? ""),
   }));
+  const planned = parsePlanLoose(text);
+  if (!planned) return plain;
+  const out: Scene[] = [];
+  let next = 0;
+  let extra = maxScenes - script.length;
+  for (const p of planned) {
+    if (p.user != null) {
+      if (p.user !== next + 1) return plain; // out of order or repeated: don't trust the plan
+      out.push({ line: script[next].line, visual: p.visual || plain[next].visual, talk: p.talk });
+      next++;
+    } else if (p.line && extra > 0) {
+      out.push({ line: p.line, visual: p.visual || "the character in a fitting setting", talk: p.talk });
+      extra--;
+    }
+  }
+  return next === script.length ? out : plain;
 }
 
-function parsePlanLoose(text: string): { visual: string; talk: boolean }[] | null {
+function parsePlanLoose(text: string): { visual: string; talk: boolean; user: number | null; line: string }[] | null {
   const m = /\{[\s\S]*\}/.exec(text);
   if (!m) return null;
   try {
     const raw = (JSON.parse(m[0]) as { scenes?: unknown[] }).scenes;
     if (!Array.isArray(raw)) return null;
-    return raw.map((x) => x as Record<string, unknown>).map((x) => ({ visual: cut(x.visual, 400), talk: x.talk !== false }));
+    return raw
+      .map((x) => x as Record<string, unknown>)
+      .map((x) => ({
+        visual: cut(x.visual, 400),
+        talk: x.talk !== false,
+        user: Number.isInteger(x.user) ? Number(x.user) : null,
+        line: cut(x.line, LINE_MAX + 20),
+      }));
   } catch {
     return null;
   }
+}
+
+/** A script well short of the chosen length may be filled out with new scenes around the user's lines. */
+function scriptedRequest(prompt: string, script: ScriptLine[], seconds: number, maxScenes: number) {
+  const spoken = script.reduce((n, l) => n + l.line.length, 0);
+  const target = seconds * 13;
+  const room = maxScenes - script.length;
+  const fill = spoken < target * 0.75 && room > 0;
+  return (
+    `${prompt}\n\nThere are ${script.length} numbered lines (${spoken} characters spoken). ` +
+    (fill
+      ? `The video should be about ${seconds} seconds (~${target} characters), so add up to ${room} new scenes before, between ` +
+        `or after the user's lines (about ${target - spoken} characters in total), keeping every user line, in order.`
+      : `Return exactly ${script.length} scenes, one per user line, in order, and no new lines.`)
+  );
 }
 
 export async function startStory(gen: Generation, ref: string): Promise<StepResult> {
@@ -168,9 +213,7 @@ export async function startStory(gen: Generation, ref: string): Promise<StepResu
       : PLANNER.replace("about N scenes", `about ${n} scenes`)
           .replace("at most MAX", `at most ${n + 1}`)
           .replace("about CHARS", `about ${Math.round(Number(gen.params.seconds) * 13)}`),
-    prompt: script.length
-      ? `${gen.prompt}\n\nThere are ${script.length} numbered lines, so return exactly ${script.length} scenes.`
-      : `Idea: ${gen.prompt}`,
+    prompt: script.length ? scriptedRequest(gen.prompt, script, Number(gen.params.seconds), n + 1) : `Idea: ${gen.prompt}`,
     max_tokens: 2500,
     temperature: 0.7,
   });
@@ -276,7 +319,7 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
     if (!c.done) return running();
     const script = userScript(gen.prompt);
     const output = String(c.result.output ?? "");
-    const scenes = script.length ? applyScript(output, script) : parsePlan(output, p.scenes + 1);
+    const scenes = script.length ? applyScript(output, script, p.scenes + 1) : parsePlan(output, p.scenes + 1);
     if (!scenes) return { state: "failed", error: "The scene writer returned something unusable." };
     st.scenes = scenes;
     // Start every scene's voice and start frame at once.
