@@ -2,6 +2,7 @@ import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { DATA_DIR } from "./datadir";
 import { SIGNUP_CREDITS, type PlanKey, type ToolKey } from "./plans";
 import { SUPABASE_URL } from "./supabase/env";
 
@@ -151,7 +152,7 @@ interface FileData {
 }
 
 class FileStore implements Store {
-  private file = path.join(process.cwd(), ".data", "zira.json");
+  private file = path.join(DATA_DIR, "zira.json");
   private chain: Promise<unknown> = Promise.resolve();
 
   private async read(): Promise<FileData> {

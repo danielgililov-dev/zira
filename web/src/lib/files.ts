@@ -2,11 +2,12 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { DATA_DIR } from "./datadir";
 import type { GenOutput, Generation } from "./store";
 import { SUPABASE_URL } from "./supabase/env";
 
 const BUCKET = "creations";
-const UPLOAD_DIR = path.join(process.cwd(), ".data", "uploads");
+const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
 
 function storage() {
   const secret = process.env.SUPABASE_SECRET_KEY;

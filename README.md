@@ -57,6 +57,18 @@ npm run dev
 Open http://localhost:3000. With no Supabase keys you're one local test user, data lives in `web/.data/`.
 Add `mockfail` to any prompt to test the failure + refund path.
 
+## Preview on Vercel (free, no accounts needed)
+
+1. On vercel.com: **Add New → Project**, import `danielgililov-dev/zira`.
+2. Set **Root Directory** to `web` (the framework is detected as Next.js).
+3. Add these environment variables, then **Deploy**:
+   - `ZIRA_ALLOW_NO_AUTH` = `1` (no sign-in: every visitor shares one demo account)
+   - `ZIRA_DEV_PLAN` = `plus` (the demo account gets Plus credits, so the tools can be tried)
+
+The preview uses the free mock AI only: with `ZIRA_ALLOW_NO_AUTH=1` paid AI is refused even if keys are added.
+Its data lives in `/tmp` and resets whenever Vercel restarts the server. For the real site, remove both variables
+and follow the checklist below.
+
 ## Go live checklist
 
 1. **Supabase** (new project): run `db/schema.sql` in the SQL editor; enable Google sign-in; set the site URL and

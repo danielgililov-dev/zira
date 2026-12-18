@@ -1,5 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import { paidAiAllowed } from "./index";
 
 /**
  * The prompt helper ("Agent"): turns a rough idea into a ready-to-use prompt for the image or video tools.
@@ -26,7 +27,7 @@ Never write prompts depicting real, identifiable people (celebrities, public fig
 suggestive context, sexual content, or graphic violence; offer an original character instead.`;
 
 export function agentLive() {
-  return process.env.ZIRA_AI_LIVE === "1" && Boolean(process.env.ANTHROPIC_API_KEY);
+  return paidAiAllowed() && Boolean(process.env.ANTHROPIC_API_KEY);
 }
 
 function parse(text: string, mode: AgentMode): AgentReply {
