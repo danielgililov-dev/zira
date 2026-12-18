@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { VOICES, type Voice } from "@/lib/ai/prompts";
 import { STORY_MAX, STORY_MIN, STORY_PROMPT_MAX, STORY_STEP, storyCredits, storyScenes } from "@/lib/plans";
+import type { CaptionStyleKey } from "@/lib/captions";
 import { IconFilm } from "../Icons";
+import { CaptionPicker } from "./CaptionPicker";
 import { CreateButton, Panel, PromptBox, RefPicker, ResultPanel, Segmented, ToolHeader } from "./parts";
 import { useGenerate } from "./useGenerate";
 
@@ -27,7 +29,7 @@ export function StoryTool({ initialRef }: { initialRef?: string }) {
   const [voice, setVoice] = useState<Voice>("Aria");
   const [seconds, setSeconds] = useState(30);
   const [aspect, setAspect] = useState<"9:16" | "16:9">("9:16");
-  const [captions, setCaptions] = useState(true);
+  const [captionStyle, setCaptionStyle] = useState<CaptionStyleKey>("pop");
   const [ref, setRef] = useState<{ refId?: string; uploadUrl?: string }>(initialRef ? { refId: initialRef } : {});
   const { gen, busy, error, run } = useGenerate();
 
@@ -92,14 +94,8 @@ export function StoryTool({ initialRef }: { initialRef?: string }) {
           ))}
         </div>
       </Panel>
-      <Panel>
-        <label className="flex cursor-pointer items-center justify-between gap-4">
-          <span>
-            <span className="block font-display text-xl font-extrabold">Captions</span>
-            <span className="text-sm text-muted">Bold word-by-word captions, burned into the video. Included in the price.</span>
-          </span>
-          <input type="checkbox" checked={captions} onChange={(e) => setCaptions(e.target.checked)} className="h-6 w-6 accent-[#8b8cf8]" />
-        </label>
+      <Panel title="Captions" aside="Included in the price">
+        <CaptionPicker value={captionStyle} onChange={setCaptionStyle} />
       </Panel>
       <ResultPanel gen={gen} busy={busy} error={error} />
       <CreateButton
@@ -108,7 +104,7 @@ export function StoryTool({ initialRef }: { initialRef?: string }) {
         disabled={!idea.trim() || (!ref.refId && !ref.uploadUrl)}
         label="Create full video"
         onClick={() =>
-          run({ tool: "story", prompt: idea, params: { seconds, voice, aspect, captions, refId: ref.refId ?? null, uploadUrl: ref.uploadUrl ?? null } })
+          run({ tool: "story", prompt: idea, params: { seconds, voice, aspect, captionStyle, refId: ref.refId ?? null, uploadUrl: ref.uploadUrl ?? null } })
         }
       />
     </div>

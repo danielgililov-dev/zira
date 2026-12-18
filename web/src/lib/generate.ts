@@ -7,6 +7,7 @@ import {
   CHARS_PER_SEC, CHARACTER_CREDITS, IMAGE_CREDITS, PROMPT_MAX, STORY_MAX, STORY_MIN, STORY_PROMPT_MAX, STORY_STEP,
   TALK_SECONDS, VIDEO_QUALITIES, VIDEO_SECONDS, storyCredits, storyScenes, talkingCredits, videoCredits, type ToolKey,
 } from "./plans";
+import { CAPTION_KEYS } from "./captions";
 import { checkPrompt } from "./safety";
 import { userScript } from "./story-script";
 import { isOwner, type SessionUser } from "./session";
@@ -82,7 +83,9 @@ export function checkRequest(body: GenRequest): Checked {
       const seconds = Number.isFinite(raw) ? Math.min(STORY_MAX, Math.max(STORY_MIN, raw)) : 30;
       const voice = pick(p.voice, Object.keys(VOICES) as (keyof typeof VOICES)[], "Aria");
       const aspect = pick(p.aspect, ["9:16", "16:9"] as const, "9:16");
-      const captions = p.captions !== false;
+      const captionKey = pick(p.captionStyle, CAPTION_KEYS, p.captions === false ? "none" : "pop");
+      const captions = captionKey !== "none";
+      const captionStyle = captions ? captionKey : null;
       if (!refId && !uploadUrl) throw new GenError("Pick the character who stars in it, or upload a picture.");
       const script = userScript(prompt);
       const maxScenes = storyScenes(seconds) + 1;
@@ -96,7 +99,7 @@ export function checkRequest(body: GenRequest): Checked {
         throw new GenError(`Your lines take longer to say than ${seconds} seconds. Pick a longer video or shorten them.`);
       }
       return {
-        tool, prompt, name: null, params: { seconds, scenes: storyScenes(seconds), voice, aspect, captions, refId, uploadUrl },
+        tool, prompt, name: null, params: { seconds, scenes: storyScenes(seconds), voice, aspect, captions, captionStyle, refId, uploadUrl },
         credits: storyCredits(seconds), refId, uploadUrl,
       };
     }

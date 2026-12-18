@@ -1,6 +1,7 @@
 import "server-only";
 import type { Generation } from "../store";
 import { FAL_MODELS, check, firstUrl, submit, type Submitted } from "./fal";
+import { captionInput, type CAPTION_STYLES } from "../captions";
 import { userScript, type ScriptLine } from "../story-script";
 import type { StepResult } from "./types";
 
@@ -265,7 +266,8 @@ function ttsInput(s: Scene, i: number, all: Scene[], voice: string, speed = VOIC
 export async function pollStory(gen: Generation): Promise<StepResult> {
   const st = gen.provider_state as unknown as StoryState;
   if (st.lastPoll && Date.now() - st.lastPoll < 3000) return { state: "running", provider_state: gen.provider_state };
-  const p = gen.params as { voice: string; aspect: string; captions: boolean; scenes: number };
+  const raw = gen.params as { voice: string; aspect: string; captions: boolean; captionStyle?: keyof typeof CAPTION_STYLES; scenes: number };
+  const p = { ...raw, captionStyle: raw.captionStyle ?? "pop" }; // runs started before styles existed
   const running = (): StepResult => ({ state: "running", provider_state: { ...st, lastPoll: Date.now() } as unknown as Record<string, unknown> });
 
   if (st.stage === "plan") {
@@ -318,23 +320,7 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
       if (!st.joined) return { state: "failed", error: "Joining the scenes returned no video." };
     }
     if (!p.captions) return { state: "done", output: { url: st.joined, kind: "video" } };
-    st.caption = await submit(FAL_MODELS.captions, {
-      video_url: st.joined,
-      language: "en",
-      font_name: "Montserrat",
-      font_weight: "black",
-      font_color: "white",
-      highlight_color: "yellow",
-      stroke_color: "black",
-      stroke_width: 3,
-      words_per_subtitle: 3,
-      // Default 100 px overflows a 720 px-wide vertical video.
-      font_size: p.aspect === "9:16" ? 58 : 72,
-      enable_animation: true,
-      // y_offset must be -200…200 (a value of 300 was rejected). Vertical: just below the middle, clear of the face.
-      position: p.aspect === "9:16" ? "center" : "bottom",
-      y_offset: p.aspect === "9:16" ? 200 : 0,
-    });
+    st.caption = await submit(FAL_MODELS.captions, { video_url: st.joined, language: "en", ...captionInput(p.captionStyle, p.aspect) });
     st.stage = "captions";
     st.progress = "Adding captions…";
     return running();
