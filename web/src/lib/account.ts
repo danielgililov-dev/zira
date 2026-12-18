@@ -18,6 +18,8 @@ export interface Me {
   monthlyCredits: number;
   bonusCredits: number;
   renews: string | null;
+  /** Set when the plan was cancelled and ends on this date instead of renewing. */
+  endsAt: string | null;
   onboarded: boolean;
   localDev: boolean;
 }
@@ -59,7 +61,8 @@ export function toMe(user: SessionUser, p: Profile): Me {
     credits: balance(p),
     monthlyCredits: p.monthly_credits,
     bonusCredits: p.bonus_credits,
-    renews: p.current_period_end,
+    renews: p.cancel_at ? null : p.current_period_end,
+    endsAt: p.cancel_at,
     onboarded: p.onboarded,
     localDev: !AUTH_ENABLED,
   };

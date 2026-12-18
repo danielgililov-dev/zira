@@ -14,6 +14,8 @@ export interface Profile {
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
   current_period_end: string | null;
+  /** When a cancelled subscription ends (it stays active until then); null while it renews. */
+  cancel_at: string | null;
   monthly_credits: number;
   bonus_credits: number;
   granted_plan: PlanKey | null;
@@ -179,7 +181,7 @@ class FileStore implements Store {
       const now = new Date().toISOString();
       d.profiles[id] = {
         id, email, plan: null, subscription_status: null, stripe_customer_id: null, stripe_subscription_id: null,
-        current_period_end: null, monthly_credits: 0, bonus_credits: SIGNUP_CREDITS, granted_plan: null, onboarded: false, created_at: now,
+        current_period_end: null, cancel_at: null, monthly_credits: 0, bonus_credits: SIGNUP_CREDITS, granted_plan: null, onboarded: false, created_at: now,
       };
       d.ledger.push({ user_id: id, delta: SIGNUP_CREDITS, reason: "signup", ref: `signup:${id}`, balance_after: SIGNUP_CREDITS, created_at: now });
     }

@@ -47,7 +47,7 @@ export function BillingView() {
           <div>
             <div className="text-sm text-muted">Your plan</div>
             <div className="font-display text-3xl font-extrabold">{me.planName ?? "No plan"}</div>
-            {me.status && <div className="mt-1 text-sm capitalize text-muted">{me.status.replace("_", " ")}{me.renews && ` · renews ${new Date(me.renews).toLocaleDateString()}`}</div>}
+            {me.status && <div className="mt-1 text-sm capitalize text-muted">{me.status.replace("_", " ")}{me.endsAt ? ` · ends ${new Date(me.endsAt).toLocaleDateString()}` : me.renews && ` · renews ${new Date(me.renews).toLocaleDateString()}`}</div>}
           </div>
           <div className="text-right">
             <div className="text-sm text-muted">Credits</div>

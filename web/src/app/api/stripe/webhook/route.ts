@@ -19,12 +19,16 @@ async function syncSubscription(sub: Stripe.Subscription, fallbackUserId?: strin
   const p = await userFor(customer, sub.metadata?.user_id || fallbackUserId);
   const item = sub.items.data[0];
   const plan = planFromLookupKey(item?.price.lookup_key);
+  const periodEnd = item?.current_period_end ?? null;
+  // The portal's "cancel" sets cancel_at to the period end; older flows set cancel_at_period_end instead.
+  const endsAt = sub.cancel_at ?? (sub.cancel_at_period_end ? periodEnd : null);
   await getStore().updateProfile(p.id, {
     ...(plan ? { plan } : {}),
     stripe_customer_id: customer,
     stripe_subscription_id: sub.id,
     subscription_status: sub.status,
-    current_period_end: item?.current_period_end ? new Date(item.current_period_end * 1000).toISOString() : null,
+    current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
+    cancel_at: endsAt ? new Date(endsAt * 1000).toISOString() : null,
   });
 }
 
