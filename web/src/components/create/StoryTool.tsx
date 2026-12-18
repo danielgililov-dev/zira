@@ -66,7 +66,7 @@ export function StoryTool({ initialRef }: { initialRef?: string }) {
       <ToolHeader
         icon={<IconFilm className="h-7 w-7" />}
         title="Full Video"
-        subtitle="One prompt becomes a finished video: scenes, a natural voice, lip-sync and captions."
+        subtitle="One prompt becomes an animated short: the story plays out scene by scene, with a narrator and captions, at exactly the length you pick."
       />
       <Panel title="Who's the star?">
         <RefPicker value={ref} onChange={setRef} />

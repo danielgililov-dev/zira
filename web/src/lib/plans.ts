@@ -69,11 +69,12 @@ export const COSTS = {
   ttsPerSec: 0.002, // ElevenLabs Multilingual v2 on fal: $0.10 per 1,000 characters; at ≤12 chars/s that is ≤ $0.0012/s
   // Full video ("story"), checked on fal's model pages 18 December 2026:
   sceneImage: 0.08, // Nano Banana 2 edit at 1K: one start frame per scene, with the character as reference
-  sceneVoice: 0.026, // ElevenLabs: ≤145 characters a scene at $0.10/1k, twice in case a line is re-read faster
-  // Talking scenes: Kling AI Avatar v2 Standard, billed on the audio length (talkingPerSec above).
-  // Action scenes: Hailuo 2.3 Fast, $0.19 per 6 s / $0.32 per 10 s clip, cut to the line. About half of the scenes, and
-  // they replace avatar seconds, so each costs at most this much more than the avatar would have:
-  actionSceneExtra: 0.04,
+  // Narration: ElevenLabs at $0.10 per 1,000 characters. At most ~20 characters a second (the fastest read), read up to
+  // three times (first read, a re-read to fit the chosen length, one more for a line too long for its shot):
+  storyVoicePerSec: 0.006,
+  // Each scene is either a moving shot (Hailuo 2.3 Fast: $0.19 per 6 s clip, $0.32 per 10 s) or, only when asked for, the
+  // character talking to camera (Kling AI Avatar, talkingPerSec). Every moving shot is at least 3.4 s long, so either kind
+  // costs at most talkingPerSec per second of video.
   storyPlan: 0.01, // fal any-llm (Gemini 2.5 Flash, standard rate): one short script, well under a cent
   captionsPerMin: 0.03, // fal auto-subtitle: $0.03 per minute (counted per started minute here); joining clips is free
   agentMessage: 0.04, // Claude Opus 5.5 ($4 in / $20 out per million tokens): worst case, max_tokens 1200 + capped history
@@ -99,24 +100,19 @@ export function videoCredits(quality: VideoQuality, seconds: number) {
 export function talkingCredits(seconds: number) {
   return creditsFor((COSTS.talkingPerSec + COSTS.ttsPerSec) * seconds);
 }
-/** Full video: length choices, and how many scenes (each at most one 10-second clip) make it up. */
+/** Full video: length choices, and how many scenes (about 5 s each, like an animated short) make it up. */
 export const STORY_MIN = 15;
 export const STORY_MAX = 90;
 export const STORY_STEP = 5;
 export const STORY_PROMPT_MAX = 1500;
 export function storyScenes(seconds: number) {
-  return Math.ceil(seconds / 9);
+  return Math.ceil(seconds / 5);
 }
-/**
- * The video is as long as its spoken lines (the planner writes ~13 characters a second, read at ~15), so speech is priced
- * at the chosen length + 5%. Scene costs assume the planner's maximum of one extra scene.
- */
+/** The video is exactly the chosen length; shots and voice are priced at that length + 5%. */
 export function storyCost(seconds: number) {
-  const scenes = storyScenes(seconds) + 1;
   return (
-    scenes * (COSTS.sceneImage + COSTS.sceneVoice) +
-    Math.ceil(scenes / 2) * COSTS.actionSceneExtra +
-    seconds * 1.05 * COSTS.talkingPerSec +
+    storyScenes(seconds) * COSTS.sceneImage +
+    seconds * 1.05 * (COSTS.storyVoicePerSec + COSTS.talkingPerSec) +
     COSTS.storyPlan +
     COSTS.captionsPerMin * Math.ceil(seconds / 60)
   );

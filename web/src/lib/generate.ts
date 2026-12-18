@@ -88,7 +88,7 @@ export function checkRequest(body: GenRequest): Checked {
       const captionStyle = captions ? captionKey : null;
       if (!refId && !uploadUrl) throw new GenError("Pick the character who stars in it, or upload a picture.");
       const script = userScript(prompt);
-      const maxScenes = storyScenes(seconds) + 1;
+      const maxScenes = storyScenes(seconds);
       if (script.length > maxScenes) {
         throw new GenError(`Your script has ${script.length} scenes; a ${seconds}-second video fits up to ${maxScenes}. Pick a longer video or merge some lines.`);
       }

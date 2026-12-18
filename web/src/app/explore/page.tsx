@@ -12,7 +12,7 @@ const MODELS = [
   { name: "Kling 2.5 Turbo", use: `Image to video: ${VIDEO_QUALITIES.standard.note}`, href: "/video" },
   { name: "Seedance 2.0", use: `Image to video: ${VIDEO_QUALITIES.premium.note}`, href: "/video" },
   { name: "ElevenLabs + Kling Avatar", use: "Talking videos: natural voice, lip-synced", href: "/talking" },
-  { name: "Hailuo 2.3 + Kling LipSync", use: "Full videos: scenes, voice, lip-sync and captions from one prompt", href: "/story" },
+  { name: "Hailuo 2.3 + ElevenLabs", use: "Full videos: an animated story with narration and captions from one prompt", href: "/story" },
   { name: "Claude", use: "Prompt helper: ideas and better prompts", href: "/create" },
 ];
 
