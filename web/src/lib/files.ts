@@ -49,7 +49,9 @@ export async function persistOutput(gen: Generation, out: GenOutput): Promise<Ge
   try {
     const r = await fetch(out.url, { signal: AbortSignal.timeout(60_000) });
     if (!r.ok) throw new Error(`download ${r.status}`);
-    const type = r.headers.get("content-type") ?? (out.kind === "video" ? "video/mp4" : "image/png");
+    // Some providers send application/octet-stream: trust our own idea of what the file is then.
+    const sent = r.headers.get("content-type") ?? "";
+    const type = sent.startsWith(out.kind === "video" ? "video/" : "image/") ? sent : out.kind === "video" ? "video/mp4" : "image/png";
     const ext = type.includes("mp4") ? "mp4" : type.includes("webp") ? "webp" : type.includes("jpeg") ? "jpg" : "png";
     const key = `${gen.user_id}/${gen.id}.${ext}`;
     const { error } = await s.upload(key, Buffer.from(await r.arrayBuffer()), { contentType: type, upsert: true });

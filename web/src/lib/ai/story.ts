@@ -36,6 +36,7 @@ interface Scene {
   clip?: Submitted;
   video?: string;
   avatar?: Submitted;
+  trimmed?: boolean; // avatar clip done and being cut to the line
   mux?: Submitted;
   final?: string;
   voiceOver?: boolean; // lip-sync was skipped or failed
@@ -205,11 +206,11 @@ async function advanceScene(s: Scene, i: number, all: Scene[], voice: string): P
       if (!s.image) return "start frame: no image";
     }
   }
-  if (s.audio && s.image && !s.avatar && !s.clip) {
+  if (s.audio && s.image && !s.avatar && !s.clip && !s.trimmed) {
     if (s.talk && (s.dur ?? 0) >= 1) s.avatar = await submit(FAL_MODELS.avatar, { image_url: s.image, audio_url: s.audio, prompt: avatarPrompt(s) });
     else s.clip = await voiceOverClip(s);
   }
-  if (s.avatar && !s.final && !s.clip) {
+  if (s.avatar && !s.final && !s.clip && !s.trimmed) {
     const c = await check(s.avatar);
     if ("failed" in c || (c.done && !firstUrl(c.result, "video"))) {
       // Keep the scene as voice-over over a moving shot rather than fail the whole video.
@@ -217,7 +218,11 @@ async function advanceScene(s: Scene, i: number, all: Scene[], voice: string): P
       s.voiceOver = true;
       s.clip = await voiceOverClip(s);
     } else if (c.done) {
-      s.final = firstUrl(c.result, "video")!;
+      // The avatar pads its clip ~1.5 s past the voice: trim it to the line (free) so scenes run back to back.
+      s.video = firstUrl(c.result, "video")!;
+      s.mux = await submit(FAL_MODELS.muxAudio, { video_url: s.video, audio_url: s.audio, video_fill: "freeze" });
+      s.avatar = undefined;
+      s.trimmed = true;
     }
   }
   if (s.clip && !s.video) {
@@ -232,6 +237,10 @@ async function advanceScene(s: Scene, i: number, all: Scene[], voice: string): P
   }
   if (s.mux && !s.final) {
     const c = await check(s.mux);
+    if ("failed" in c && s.trimmed) {
+      s.final = s.video; // trimming is cosmetic: keep the untrimmed avatar clip
+      return null;
+    }
     if ("failed" in c) return `voice-over: ${c.failed}`;
     if (c.done) {
       s.final = firstUrl(c.result, "video") ?? undefined;
@@ -319,6 +328,8 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
       stroke_color: "black",
       stroke_width: 3,
       words_per_subtitle: 3,
+      // Default 100 px overflows a 720 px-wide vertical video.
+      font_size: p.aspect === "9:16" ? 58 : 72,
       enable_animation: true,
       // y_offset must be -200…200 (a value of 300 was rejected). Vertical: just below the middle, clear of the face.
       position: p.aspect === "9:16" ? "center" : "bottom",
