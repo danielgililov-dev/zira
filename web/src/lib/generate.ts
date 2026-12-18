@@ -122,6 +122,8 @@ export async function startGeneration(user: SessionUser, c: Checked): Promise<Ge
     const ref = await store.getGeneration(user.id, c.refId);
     if (!ref || ref.status !== "succeeded" || ref.output?.kind !== "image") throw new GenError("That character or image isn't ready.");
     referenceUrl = ref.output.url;
+    // A full video is filmed in the look of its character (3D animated, anime, comic or live-action).
+    if (c.tool === "story") c.params.look = typeof ref.params.style === "string" ? ref.params.style : "upload";
   }
   const provider = getProvider();
   const owner = isOwner(user);

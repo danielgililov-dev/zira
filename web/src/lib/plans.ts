@@ -71,7 +71,7 @@ export const COSTS = {
   sceneImage: 0.08, // Nano Banana 2 edit at 1K: one start frame per scene, with the character as reference
   sceneVoice: 0.026, // ElevenLabs: ≤145 characters a scene at $0.10/1k, twice in case a line is re-read faster
   // Talking scenes: Kling AI Avatar v2 Standard, billed on the audio length (talkingPerSec above).
-  // Action scenes: Hailuo 2.3 Fast, $0.19 per 6 s / $0.32 per 10 s clip, cut to the line. At most a third of scenes, and
+  // Action scenes: Hailuo 2.3 Fast, $0.19 per 6 s / $0.32 per 10 s clip, cut to the line. About half of the scenes, and
   // they replace avatar seconds, so each costs at most this much more than the avatar would have:
   actionSceneExtra: 0.04,
   storyPlan: 0.01, // fal any-llm (Gemini 2.5 Flash, standard rate): one short script, well under a cent
@@ -115,7 +115,7 @@ export function storyCost(seconds: number) {
   const scenes = storyScenes(seconds) + 1;
   return (
     scenes * (COSTS.sceneImage + COSTS.sceneVoice) +
-    Math.ceil(scenes / 3) * COSTS.actionSceneExtra +
+    Math.ceil(scenes / 2) * COSTS.actionSceneExtra +
     seconds * 1.05 * COSTS.talkingPerSec +
     COSTS.storyPlan +
     COSTS.captionsPerMin * Math.ceil(seconds / 60)
