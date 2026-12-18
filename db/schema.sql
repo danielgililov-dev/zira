@@ -114,5 +114,13 @@ end $$;
 revoke all on function public.zira_spend(uuid, integer, text, text) from public, anon, authenticated;
 revoke all on function public.zira_grant(uuid, integer, text, boolean, text, text) from public, anon, authenticated;
 
+-- Only the server (secret / service-role key) reads and writes Zira's data. New Supabase projects don't grant this
+-- automatically to tables made in SQL, so it's spelled out here. Browsers (anon / authenticated) get nothing.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.profiles, public.credit_ledger, public.generations to service_role;
+grant usage, select on all sequences in schema public to service_role;
+grant execute on function public.zira_spend(uuid, integer, text, text) to service_role;
+grant execute on function public.zira_grant(uuid, integer, text, boolean, text, text) to service_role;
+
 -- Generated files (images, videos, audio) are copied here so they don't expire at the AI provider.
 insert into storage.buckets (id, name, public) values ('creations', 'creations', true) on conflict (id) do nothing;
