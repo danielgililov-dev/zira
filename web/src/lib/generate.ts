@@ -1,0 +1,162 @@
+import "server-only";
+import { alert } from "./alert";
+import { getProvider } from "./ai";
+import { ASPECTS, CHARACTER_BASES, CHARACTER_STYLES, VOICES } from "./ai/prompts";
+import { persistOutput } from "./files";
+import {
+  CHARS_PER_SEC, CHARACTER_CREDITS, IMAGE_CREDITS, PROMPT_MAX, TALK_SECONDS, VIDEO_QUALITIES, VIDEO_SECONDS,
+  talkingCredits, videoCredits, type ToolKey,
+} from "./plans";
+import { checkPrompt } from "./safety";
+import { isOwner, type SessionUser } from "./session";
+import { getStore, type Generation } from "./store";
+
+export class GenError extends Error {
+  constructor(message: string, public status = 400, public code?: string) {
+    super(message);
+  }
+}
+
+export interface GenRequest {
+  tool: ToolKey;
+  prompt: string;
+  name?: string;
+  params: Record<string, unknown>;
+}
+
+interface Checked {
+  tool: ToolKey;
+  prompt: string;
+  name: string | null;
+  params: Record<string, unknown>;
+  credits: number;
+  refId: string | null; // the character / image used as reference
+  uploadUrl: string | null;
+}
+
+function pick<T extends string>(v: unknown, allowed: readonly T[], fallback: T): T {
+  return allowed.includes(v as T) ? (v as T) : fallback;
+}
+
+/** Validates a request and works out its price on the server. Never trusts a price from the browser. */
+export function checkRequest(body: GenRequest): Checked {
+  const tool = body.tool;
+  const prompt = String(body.prompt ?? "").trim().slice(0, PROMPT_MAX);
+  const p = body.params ?? {};
+  const refId = typeof p.refId === "string" && /^[\w-]{1,64}$/.test(p.refId) ? p.refId : null;
+  const uploadUrl = typeof p.uploadUrl === "string" && isOwnFileUrl(p.uploadUrl) ? p.uploadUrl : null;
+
+  if (!prompt) throw new GenError(tool === "talking" ? "Write what your character should say." : "Describe what you want to make.");
+  const blocked = checkPrompt(`${prompt} ${body.name ?? ""}`);
+  if (blocked) throw new GenError(blocked, 400, "blocked");
+
+  switch (tool) {
+    case "character": {
+      const name = String(body.name ?? "").trim().slice(0, 40) || "My character";
+      const base = pick(p.base, Object.keys(CHARACTER_BASES) as (keyof typeof CHARACTER_BASES)[], "any");
+      const style = pick(p.style, Object.keys(CHARACTER_STYLES) as (keyof typeof CHARACTER_STYLES)[], "cartoon3d");
+      return { tool, prompt, name, params: { base, style }, credits: CHARACTER_CREDITS, refId: null, uploadUrl: null };
+    }
+    case "image": {
+      const aspect = pick(p.aspect, ASPECTS, "9:16");
+      return { tool, prompt, name: null, params: { aspect, refId }, credits: IMAGE_CREDITS, refId, uploadUrl: null };
+    }
+    case "video": {
+      const quality = pick(p.quality, Object.keys(VIDEO_QUALITIES) as (keyof typeof VIDEO_QUALITIES)[], "standard");
+      const seconds = (VIDEO_SECONDS as readonly number[]).includes(Number(p.seconds)) ? Number(p.seconds) : 5;
+      if (!refId && !uploadUrl) throw new GenError("Pick a character or image to animate, or upload one.");
+      return { tool, prompt, name: null, params: { quality, seconds, refId, uploadUrl }, credits: videoCredits(quality, seconds), refId, uploadUrl };
+    }
+    case "talking": {
+      const seconds = (TALK_SECONDS as readonly number[]).includes(Number(p.seconds)) ? Number(p.seconds) : 10;
+      const voice = pick(p.voice, Object.keys(VOICES) as (keyof typeof VOICES)[], "Aria");
+      if (prompt.length > seconds * CHARS_PER_SEC) {
+        throw new GenError(`That script is too long for ${seconds} seconds (max ${seconds * CHARS_PER_SEC} characters). Pick a longer video or shorten it.`);
+      }
+      if (!refId && !uploadUrl) throw new GenError("Pick a character or image to make talk, or upload one.");
+      return { tool, prompt, name: null, params: { seconds, voice, refId, uploadUrl }, credits: talkingCredits(seconds), refId, uploadUrl };
+    }
+    default:
+      throw new GenError("Unknown tool.");
+  }
+}
+
+export function isOwnFileUrl(url: string) {
+  if (/^\/api\/files\/[\w.-]+$/.test(url)) return true;
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  return Boolean(base && url.startsWith(`${base}/storage/v1/object/public/creations/`));
+}
+
+/** Charges credits, records the job and submits it. Refunds automatically if the submit fails. */
+export async function startGeneration(user: SessionUser, c: Checked): Promise<Generation> {
+  const store = getStore();
+  let referenceUrl = c.uploadUrl;
+  if (c.refId) {
+    const ref = await store.getGeneration(user.id, c.refId);
+    if (!ref || ref.status !== "succeeded" || ref.output?.kind !== "image") throw new GenError("That character or image isn't ready.");
+    referenceUrl = ref.output.url;
+  }
+  const provider = getProvider();
+  const owner = isOwner(user);
+  const gen = await store.createGeneration({
+    user_id: user.id, tool: c.tool, prompt: c.prompt, name: c.name, params: c.params,
+    credits: owner ? 0 : c.credits, provider: provider.name,
+  });
+  if (!owner) {
+    const spent = await store.spend(user.id, c.credits, `generation:${c.tool}`, `gen:${gen.id}`);
+    if (spent.balance < 0) {
+      await store.deleteGeneration(user.id, gen.id);
+      throw new GenError("You don't have enough credits for this.", 402, "credits");
+    }
+    gen.provider_state = { fromMonthly: spent.fromMonthly };
+  }
+  try {
+    const step = await provider.start(gen, { referenceUrl });
+    return await applyStep(user.id, gen, step);
+  } catch (e) {
+    console.error("generation start", e);
+    return await fail(user.id, gen, "The AI service didn't accept the job. Your credits were refunded.");
+  }
+}
+
+async function fail(userId: string, gen: Generation, error: string): Promise<Generation> {
+  await refund(userId, gen);
+  return getStore().updateGeneration(gen.id, { status: "failed", error, refunded: gen.credits > 0 });
+}
+
+async function applyStep(userId: string, gen: Generation, step: Awaited<ReturnType<ReturnType<typeof getProvider>["start"]>>) {
+  const store = getStore();
+  if (step.state === "failed") return fail(userId, gen, `${step.error} Your credits were refunded.`);
+  // Merge so the refund bookkeeping (fromMonthly) survives the provider's own state updates.
+  const provider_state = { ...gen.provider_state, ...(step.provider_state ?? {}) };
+  if (step.state === "running") return store.updateGeneration(gen.id, { status: "running", provider_state });
+  const output = await persistOutput(gen, step.output);
+  return store.updateGeneration(gen.id, { status: "succeeded", output, provider_state });
+}
+
+/** Puts credits back in the bucket they were spent from, so failures can't turn expiring credits into lasting ones. */
+export async function refund(userId: string, gen: Generation) {
+  if (gen.credits <= 0 || gen.refunded) return;
+  const store = getStore();
+  const fromMonthly = Math.min(gen.credits, Number(gen.provider_state.fromMonthly ?? 0));
+  if (fromMonthly > 0) await store.grant(userId, fromMonthly, "monthly", false, "refund", `refund:${gen.id}:m`);
+  if (gen.credits - fromMonthly > 0) await store.grant(userId, gen.credits - fromMonthly, "bonus", false, "refund", `refund:${gen.id}:b`);
+}
+
+const MAX_RUNTIME_MS = 30 * 60 * 1000;
+
+/** Brings a running job up to date. Called when the browser polls for it. */
+export async function refreshGeneration(userId: string, gen: Generation): Promise<Generation> {
+  if (gen.status !== "running" && gen.status !== "queued") return gen;
+  if (Date.now() - new Date(gen.created_at).getTime() > MAX_RUNTIME_MS) {
+    return fail(userId, gen, "This took too long and was stopped. Your credits were refunded.");
+  }
+  try {
+    const step = await getProvider(gen.provider).poll(gen);
+    return await applyStep(userId, gen, step);
+  } catch (e) {
+    console.error("generation poll", gen.id, e);
+    await alert("ai-poll", `Checking a ${gen.tool} job failed: ${String(e).slice(0, 200)}`);
+    return gen; // try again on the next poll
+  }
+}
