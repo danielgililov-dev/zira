@@ -54,13 +54,16 @@ const LINE_MIN = 45;
 const LINE_MAX = 100; // ~5.5 s of narration: one shot
 /** Measured ElevenLabs pace at speed 1.05: about 17-18 characters a second. */
 const CHARS_PER_SEC = 17;
-/** Narration fills ~90% of the video; the rest is short silent beats that open the shots. */
-const NARRATION_SHARE = 0.9;
+/** Seconds of picture before each shot's line. The voice files add a natural ~0.5 s pause of their own. */
+const BEAT_SEC = 0.3;
+/** Characters of narration that fill `seconds` with `shots` moving shots, read at the normal pace. */
+const narrationChars = (seconds: number, shots: number) => Math.round(Math.max(seconds * 0.8, seconds - BEAT_SEC * shots) * CHARS_PER_SEC);
 const MIN_SHOT_SEC = 3.4; // a moving shot never shorter than this (keeps the 6 s clip worth its price)
 const SIX_SEC_SHOT_MAX = 5.8; // shots up to this long use a 6 s clip
 const TEN_SEC_SHOT_MAX = 9.9;
 const SPEED_MIN = 0.9; // slowest narration that still sounds natural
 const SPEED_MAX = 1.2; // ElevenLabs' fastest
+const MAX_REFITS = 2;
 /** Most narration that still fits the chosen length when read at the fastest natural pace (~20 characters a second). */
 const FIT_CHARS_PER_SEC = 18.5;
 const VOICE_SPEED = 1.05; // a touch quicker than default: social videos feel slow at 1.0
@@ -95,9 +98,11 @@ interface StoryState {
   plan?: Submitted;
   scenes: Scene[];
   speed?: number; // narration speed after fitting the chosen length
-  refit?: boolean; // narration already re-read once to fit
+  refit?: boolean; // runs from before refits: narration already re-read once
+  refits?: number; // times the narration was re-read to fit the length (at most MAX_REFITS)
   timed?: boolean; // every scene's length is set
   shortened?: boolean; // the plan was too long and went back once to be tightened
+  cast?: string; // recurring side characters and objects, described once so every scene draws them the same
   join?: Submitted;
   joined?: string;
   caption?: Submitted;
@@ -109,7 +114,11 @@ const PLANNER = `You write short animated story videos for social media, like th
 HAPPENS on screen in a sequence of cinematic scenes while a narrator tells it. One original main character stars.
 Turn the user's idea into exactly N scenes, in story order, with about CHARS characters of narration in total.
 Reply with JSON only, no code fences:
-{"scenes":[{"visual":"...","line":"...","talk":false,"camera":"..."}]}
+{"cast":"...","scenes":[{"visual":"...","line":"...","talk":false,"camera":"..."}]}
+- "cast": one or two sentences that pin down every recurring side character, animal and key object, exactly (species,
+  breed, colours, size, clothing, hair, materials), e.g. "Pip: a small bright-green parrot with a red forehead; the
+  shop owner: a tall thin old man with a grey beard and a brown leather apron". Every scene uses them exactly so.
+  Not the main character (they come from a reference image). Empty if there are none.
 - The idea may be one vague sentence. Then invent a fun, specific mini-story around it: a scroll-stopping hook in scene 1,
   concrete places and moments, the character's personality, rising tension or surprise, and a twist, punchline or payoff
   in the last scene. Never pad with filler like "let's get started".
@@ -150,6 +159,16 @@ function parsePlan(text: string, n: number): Scene[] | null {
   }
 }
 
+function parseCast(text: string): string | undefined {
+  const m = /\{[\s\S]*\}/.exec(text);
+  if (!m) return undefined;
+  try {
+    return cut((JSON.parse(m[0]) as { cast?: unknown }).cast, 500) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The story is shown, not told: at most half of the scenes may be the character talking to camera. */
 export function capTalk<T extends { talk: boolean }>(scenes: T[]): T[] {
   let left = Math.ceil(scenes.length / 2);
@@ -168,10 +187,11 @@ function speechSeconds(result: Record<string, unknown>, text: string): number {
   return max > 0 ? max : text.length / 14;
 }
 
-function scenePrompt(s: Scene, aspect: string, lookKey: unknown) {
+function scenePrompt(s: Scene, aspect: string, lookKey: unknown, cast?: string) {
   return (
     `${look(lookKey).frame}. Keep the art style of the reference image, and whenever the main character is in the shot, ` +
     `they look exactly like the reference (same face, hairstyle, outfit and proportions). The scene: ${s.visual}` +
+    (cast ? ` Anyone or anything below that appears looks exactly as described: ${cast}` : "") +
     (s.talk
       ? " They face the camera, medium close-up, face and mouth clearly visible, mouth gently closed."
       : " Caught mid-action, expressive poses, a moment from a film, not a posed portrait.") +
@@ -205,7 +225,9 @@ function voiceOverClip(s: Scene, lookKey: unknown) {
 const SCRIPTED = `You plan the shots for a short animated story video starring one original character: the story HAPPENS
 on screen while the lines are heard over it. The user wrote numbered script lines; each is heard word for word, in
 order. Never change, merge, split or drop a user line.
-Reply with JSON only, no code fences: {"scenes":[...]} where each scene is either
+Reply with JSON only, no code fences: {"cast":"...","scenes":[...]} where "cast" pins down every recurring side
+character, animal and key object exactly (species, colours, size, clothing), so they look the same in every scene (not
+the main character; empty if none), and each scene is either
   {"user":1,"visual":"...","talk":false,"camera":"..."}     a user line, by its number
   {"line":"...","visual":"...","talk":false,"camera":"..."} a NEW line you write (only when told you may add scenes)
 - "visual": what HAPPENS on screen while that line is heard, in one sentence, built from the user's bracketed
@@ -273,7 +295,7 @@ function parsePlanLoose(text: string): { visual: string; talk: boolean; user: nu
 /** A script well short of the chosen length may be filled out with new scenes around the user's lines. */
 function scriptedRequest(prompt: string, script: ScriptLine[], seconds: number, maxScenes: number) {
   const spoken = script.reduce((n, l) => n + l.line.length, 0);
-  const target = Math.round(seconds * CHARS_PER_SEC * NARRATION_SHARE);
+  const target = narrationChars(seconds, maxScenes);
   const room = maxScenes - script.length;
   const fill = spoken < target * 0.75 && room > 0;
   return (
@@ -321,7 +343,7 @@ export async function startStory(gen: Generation, ref: string): Promise<StepResu
     system_prompt: script.length
       ? SCRIPTED
       : PLANNER.replace("exactly N scenes", `exactly ${n} scenes`)
-          .replace("about CHARS", `about ${Math.round(Number(gen.params.seconds) * CHARS_PER_SEC * NARRATION_SHARE)}`),
+          .replace("about CHARS", `about ${narrationChars(Number(gen.params.seconds), n)}`),
     prompt:
       (script.length ? scriptedRequest(gen.prompt, script, Number(gen.params.seconds), n) : `Idea: ${gen.prompt}`) +
       characterNote(gen.params.character),
@@ -423,14 +445,17 @@ async function timeScenes(st: StoryState, seconds: number, voice: string) {
   const scenes = st.scenes;
   const spoken = scenes.reduce((n, s) => n + (s.dur ?? 0), 0);
   const shots = scenes.filter((s) => !s.talk);
-  const ideal = seconds * NARRATION_SHARE;
+  const ideal = seconds - BEAT_SEC * shots.length;
   const speed = st.speed ?? VOICE_SPEED;
-  if (!st.refit) {
+  const refits = st.refits ?? (st.refit ? 1 : 0);
+  if (refits < MAX_REFITS) {
+    // ElevenLabs' speed setting changes the length more than proportionally, so each correction is damped.
+    const fix = speed * Math.pow(spoken / ideal, 0.8);
     let next = speed;
-    if (spoken > seconds - 0.25 * shots.length) next = Math.min(SPEED_MAX, (speed * spoken) / ideal);
-    else if (spoken < ideal * 0.8) next = Math.max(SPEED_MIN, (speed * spoken) / ideal);
+    if (spoken > seconds - 0.1 * shots.length) next = Math.min(SPEED_MAX, fix);
+    else if (spoken < ideal * 0.93) next = Math.max(SPEED_MIN, fix);
     if (Math.abs(next - speed) > 0.02) {
-      st.refit = true;
+      st.refits = refits + 1;
       st.speed = Math.round(next * 100) / 100;
       await Promise.all(
         scenes.map(async (s, i) => {
@@ -497,6 +522,7 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
     let scenes = script.length ? applyScript(output, script, p.scenes) : parsePlan(output, p.scenes);
     if (st.shortened && !scenes) scenes = st.scenes; // the tightened plan was unusable: keep the first one
     if (!scenes) return { state: "failed", error: "The scene writer returned something unusable." };
+    st.cast ??= parseCast(output);
     const maxChars = p.seconds * FIT_CHARS_PER_SEC;
     if (!script.length && !st.shortened && chars(scenes) > maxChars) {
       // Too much narration for the chosen length: one cheap pass to tighten it.
@@ -504,7 +530,7 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
       st.scenes = scenes;
       st.plan = await submit(FAL_MODELS.storyPlanner, {
         model: FAL_MODELS.storyPlannerModel,
-        system_prompt: SHORTEN.replace("LIMIT", String(Math.round(p.seconds * CHARS_PER_SEC * NARRATION_SHARE))),
+        system_prompt: SHORTEN.replace("LIMIT", String(narrationChars(p.seconds, scenes.length))),
         prompt: JSON.stringify({ scenes: scenes.map(({ visual, line, talk, camera }) => ({ visual, line, talk, camera })) }),
         max_tokens: 2500,
         temperature: 0.3,
@@ -519,7 +545,7 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
       scenes.map(async (s, i) => {
         [s.tts, s.img] = await Promise.all([
           submit(FAL_MODELS.tts, ttsInput(s, i, scenes, p.voice)),
-          submit(FAL_MODELS.imageWithRef, { prompt: scenePrompt(s, p.aspect, raw.look), image_urls: [st.ref], aspect_ratio: p.aspect, resolution: "1K", num_images: 1 }),
+          submit(FAL_MODELS.imageWithRef, { prompt: scenePrompt(s, p.aspect, raw.look, st.cast), image_urls: [st.ref], aspect_ratio: p.aspect, resolution: "1K", num_images: 1 }),
         ]);
       }),
     );

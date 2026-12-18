@@ -70,8 +70,8 @@ export const COSTS = {
   // Full video ("story"), checked on fal's model pages 18 December 2026:
   sceneImage: 0.08, // Nano Banana 2 edit at 1K: one start frame per scene, with the character as reference
   // Narration: ElevenLabs at $0.10 per 1,000 characters. At most ~20 characters a second (the fastest read), read up to
-  // three times (first read, a re-read to fit the chosen length, one more for a line too long for its shot):
-  storyVoicePerSec: 0.006,
+  // four times (first read, up to two re-reads to fit the chosen length, one more for a line too long for its shot):
+  storyVoicePerSec: 0.008,
   // Each scene is either a moving shot (Hailuo 2.3 Fast: $0.19 per 6 s clip, $0.32 per 10 s) or, only when asked for, the
   // character talking to camera (Kling AI Avatar, talkingPerSec). Every moving shot is at least 3.4 s long, so either kind
   // costs at most talkingPerSec per second of video.
