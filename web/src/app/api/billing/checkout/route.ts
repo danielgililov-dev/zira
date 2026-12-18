@@ -20,11 +20,8 @@ export async function POST(req: NextRequest) {
   const p = await loadProfile(user);
   const base = appUrl(req);
 
-  // Already subscribed: changing plan or cancelling happens in Stripe's customer portal.
-  if (p.stripe_customer_id && hasActivePlan(p)) {
-    const portal = await stripe.billingPortal.sessions.create({ customer: p.stripe_customer_id, return_url: `${base}/billing` });
-    return NextResponse.json({ url: portal.url });
-  }
+  // Already subscribed: plan changes happen on the billing page (it confirms the price first).
+  if (p.stripe_customer_id && hasActivePlan(p)) return NextResponse.json({ url: `${base}/billing?change=${plan}` });
 
   let customer = p.stripe_customer_id;
   if (!customer) {

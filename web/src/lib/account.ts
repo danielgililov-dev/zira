@@ -21,6 +21,7 @@ export interface Me {
   /** Set when the plan was cancelled and ends on this date instead of renewing. */
   endsAt: string | null;
   /** A scheduled switch to another plan (e.g. a downgrade at the renewal). */
+  nextPlan: PlanKey | null;
   nextPlanName: string | null;
   nextPlanAt: string | null;
   onboarded: boolean;
@@ -66,6 +67,7 @@ export function toMe(user: SessionUser, p: Profile): Me {
     bonusCredits: p.bonus_credits,
     renews: p.cancel_at ? null : p.current_period_end,
     endsAt: p.cancel_at,
+    nextPlan: p.next_plan && !p.cancel_at ? p.next_plan : null,
     nextPlanName: p.next_plan && !p.cancel_at ? PLAN_BY_KEY[p.next_plan].name : null,
     nextPlanAt: p.next_plan && !p.cancel_at ? p.next_plan_at : null,
     onboarded: p.onboarded,
