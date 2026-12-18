@@ -106,7 +106,7 @@ interface StoryState {
 }
 
 const PLANNER = `You write short animated story videos for social media, like the viral AI animated shorts: the story
-HAPPENS on screen in a sequence of cinematic animated scenes while a narrator tells it. One original main character stars.
+HAPPENS on screen in a sequence of cinematic scenes while a narrator tells it. One original main character stars.
 Turn the user's idea into exactly N scenes, in story order, with about CHARS characters of narration in total.
 Reply with JSON only, no code fences:
 {"scenes":[{"visual":"...","line":"...","talk":false,"camera":"..."}]}
@@ -119,7 +119,7 @@ Reply with JSON only, no code fences:
 - "visual": what HAPPENS on screen in that moment, in one sentence: the event itself, who does what, their reactions,
   any other people, animals or objects involved (invented, described the same way every time they appear), the
   setting and lighting. Show, don't tell: the picture acts out what the line says; never the character standing and
-  explaining it. Think like an animation director: a striking establishing shot, then varied shots (wide, medium,
+  explaining it. Think like a film director: a striking establishing shot, then varied shots (wide, medium,
   close-up reaction, over-the-shoulder, a close insert of a key object), ending on a memorable final image. The main
   character is in most scenes, not necessarily all. If a note, sign or screen with words matters to the story, put
   its exact words in quotes; otherwise no writing anywhere. No logos or real people.
@@ -174,7 +174,7 @@ function scenePrompt(s: Scene, aspect: string, lookKey: unknown) {
     `they look exactly like the reference (same face, hairstyle, outfit and proportions). The scene: ${s.visual}` +
     (s.talk
       ? " They face the camera, medium close-up, face and mouth clearly visible, mouth gently closed."
-      : " Caught mid-action, expressive poses, a moment from an animated film, not a posed portrait.") +
+      : " Caught mid-action, expressive poses, a moment from a film, not a posed portrait.") +
     ` One ${aspect} frame. No captions, subtitles or watermark.` +
     (/"[^"]+"/.test(s.visual)
       ? " The only writing in the image is the quoted words, spelled exactly."
@@ -210,7 +210,7 @@ Reply with JSON only, no code fences: {"scenes":[...]} where each scene is eithe
   {"line":"...","visual":"...","talk":false,"camera":"..."} a NEW line you write (only when told you may add scenes)
 - "visual": what HAPPENS on screen while that line is heard, in one sentence, built from the user's bracketed
   description: the event itself, who does what, reactions, other people or objects involved (described the same way
-  each time), setting, lighting. Show, don't tell: act out what the line says. Think like an animation director: a
+  each time), setting, lighting. Show, don't tell: act out what the line says. Think like a film director: a
   striking opening image, varied shots (wide, medium, close-up reaction, close insert of an object), a memorable final
   image. If a note, sign or card is shown, put the exact words it shows (taken from the line) in quotes. No logos or
   real people.
