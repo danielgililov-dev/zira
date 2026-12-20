@@ -25,6 +25,9 @@ export const FAL_MODELS = {
   storyPlanner: "fal-ai/any-llm",
   storyPlannerModel: process.env.FAL_STORY_LLM || "google/gemini-2.5-flash",
   sceneClip: process.env.FAL_MODEL_SCENE_CLIP || "fal-ai/minimax/hailuo-2.3-fast/standard/image-to-video",
+  // Full video shots: Veo 3.1 Lite makes each clip with its own sound (dialogue with lip-sync, sound effects).
+  shotClip: process.env.FAL_MODEL_SHOT_CLIP || "fal-ai/veo3.1/lite/image-to-video",
+  trimVideo: "fal-ai/workflow-utilities/trim-video",
   muxAudio: "fal-ai/ffmpeg-api/merge-audio-video",
   joinVideos: "fal-ai/ffmpeg-api/merge-videos",
   captions: "fal-ai/workflow-utilities/auto-subtitle",

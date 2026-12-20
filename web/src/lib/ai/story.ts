@@ -2,21 +2,22 @@ import "server-only";
 import type { Generation } from "../store";
 import { FAL_MODELS, check, firstUrl, submit, type Submitted } from "./fal";
 import { captionInput, type CAPTION_STYLES } from "../captions";
-import { userScript, type ScriptLine } from "../story-script";
+import { clipSecondsFor, userScript, type ScriptLine } from "../story-script";
+import { VOICES } from "./prompts";
 import type { StepResult } from "./types";
 
 /**
- * Full video ("story"): one prompt becomes an animated short, exactly as long as chosen: the story is SHOWN in moving
- * scenes while a narrator tells it, like the animated story videos on social media.
+ * Full video ("story"): one prompt becomes a short animated movie, exactly as long as chosen, like the animated
+ * shorts on social media: the story plays out in fast cuts, the characters talk to each other on screen, with
+ * reactions and sound effects.
  *
- *   1. plan      a small LLM writes the story as scenes: what happens on screen + the narration over it
- *   2. voice     every scene's narration (ElevenLabs) and start frame (Nano Banana 2 edit, character as reference) at once.
- *                When all narration is in, it is re-read faster or slower if needed to fit the chosen length, then each
- *                shot gets a short silent beat before its line so the scenes add up to exactly that length.
- *   3. shots     - story scenes: a 6 or 10 s clip (Hailuo 2.3 Fast), cut to beat + line, narration laid over it
- *                - only when the user asks for it: the character talking to camera (Kling AI Avatar, lips from the voice)
- *   4. join      clips joined in order (free ffmpeg endpoint)
- *   5. captions  word-by-word captions burned in (auto-subtitle)
+ *   1. plan      a small LLM writes a screenplay: shots of 1.5-4 s, each a moment with an optional spoken line
+ *   2. frames    every shot's first frame (Nano Banana 2 edit, the character as reference), all at once
+ *   3. film      every frame becomes a clip with its own sound (Veo 3.1 Lite: dialogue with lip-sync, sound effects)
+ *   4. cut       spoken shots keep their whole clip; the silent ones are trimmed so the shots add up to exactly the
+ *                chosen length (free trim)
+ *   5. join      clips joined in order (free ffmpeg endpoint)
+ *   6. captions  word-by-word captions burned in (auto-subtitle)
  *
  * Every step is a fal queue job; each browser poll advances whatever is ready, so no request waits on a model.
  */
@@ -25,84 +26,66 @@ import type { StepResult } from "./types";
 const LOOKS: Record<string, { frame: string; motion: string }> = {
   cartoon3d: {
     frame: "Still from a big-budget 3D animated feature film: cinematic composition, dramatic volumetric lighting, rim light, shallow depth of field, rich colour grading, detailed environment",
-    motion: "3D animated feature film style, fluid expressive character animation, cinematic camera work",
+    motion: "3D animated feature film, fluid, expressive, exaggerated character acting with big facial expressions",
   },
   anime: {
     frame: "Still from a high-budget anime film: cinematic composition, dramatic lighting, painted detailed background, depth of field, vivid colour grading",
-    motion: "anime film style, fluid animation, dynamic cinematic camera work",
+    motion: "high-budget anime film, fluid animation, expressive faces and gestures",
   },
   comic: {
     frame: "Frame from a stylised animated film in bold comic style: dynamic cinematic composition, dramatic lighting, vibrant colours",
-    motion: "stylised animated film, punchy expressive animation, dynamic camera work",
+    motion: "stylised animated film, punchy, expressive character animation",
   },
   realistic: {
     frame: "Cinematic film still shot on a 35mm anamorphic lens: dramatic natural lighting, shallow depth of field, film colour grading",
-    motion: "cinematic live-action film, natural motion, smooth professional camera work",
+    motion: "cinematic live-action film, natural, believable acting",
   },
   upload: {
     frame: "Cinematic film still in the same art style as the reference: dramatic lighting, shallow depth of field, rich colour grading",
-    motion: "cinematic film, natural fluid motion, smooth professional camera work",
+    motion: "cinematic film in the same style, natural, expressive acting",
   },
 };
 function look(key: unknown) {
   return LOOKS[String(key)] ?? LOOKS.upload;
 }
 
-const CAMERA_MOVES = "slow dolly in, slow dolly out, tracking shot following the action, orbit around the subject, crane up, low-angle push in, handheld follow, whip pan, overhead shot";
+const CAMERA_MOVES = "static close-up, slow push in, quick push in, handheld follow, tracking shot, low angle, over-the-shoulder, whip pan, slow orbit, crane up, dolly out";
 
-const LINE_MIN = 45;
-const LINE_MAX = 100; // ~5.5 s of narration: one shot
-/** Measured ElevenLabs pace at speed 1.05: about 17-18 characters a second. */
-const CHARS_PER_SEC = 17;
-/** Seconds of picture before each shot's line. The voice files add a natural ~0.5 s pause of their own. */
-const BEAT_SEC = 0.3;
-/** Characters of narration that fill `seconds` with `shots` moving shots, read at the normal pace. */
-const narrationChars = (seconds: number, shots: number) => Math.round(Math.max(seconds * 0.8, seconds - BEAT_SEC * shots) * CHARS_PER_SEC);
-const MIN_SHOT_SEC = 3.4; // a moving shot never shorter than this (keeps the 6 s clip worth its price)
-const SIX_SEC_SHOT_MAX = 5.8; // shots up to this long use a 6 s clip
-const TEN_SEC_SHOT_MAX = 9.9;
-const SPEED_MIN = 0.9; // slowest narration that still sounds natural
-const SPEED_MAX = 1.2; // ElevenLabs' fastest
-const MAX_REFITS = 2;
-/** Most narration that still fits the chosen length when read at the fastest natural pace (~20 characters a second). */
-const FIT_CHARS_PER_SEC = 18.5;
-const VOICE_SPEED = 1.05; // a touch quicker than default: social videos feel slow at 1.0
+/** Shots average ~3.5 s (plans.ts prices storyScenes() = ceil(seconds / 3.5) shots, each one 4 s clip). */
+const SHOT_MIN_SEC = 1.5;
+const SILENT_MAX_SEC = 4;
+const LINE_WORDS_MAX = 10;
+const NARRATOR = /^(the )?narrator$/i;
 
-interface Scene {
+interface Shot {
   visual: string;
-  line: string;
-  talk: boolean;
+  action: string;
+  speaker: string; // "" when silent
+  line: string; // "" when silent
+  sound: string;
   camera?: string;
-  tts?: Submitted;
-  audio?: string;
-  dur?: number;
-  sped?: boolean;
-  lead?: number; // seconds of picture before the line starts
-  clipSec?: "6" | "10";
+  user?: boolean; // a line the user wrote
+  clipSec: 4 | 6 | 8;
   img?: Submitted;
   image?: string;
   clip?: Submitted;
+  tries?: number;
   video?: string;
-  avatar?: Submitted;
-  trimmed?: boolean; // avatar clip done and being cut to the line
-  mux?: Submitted;
+  dropped?: boolean; // couldn't be filmed: left out
+  len?: number; // seconds of the clip used
+  trim?: Submitted;
   final?: string;
-  voiceOver?: boolean; // lip-sync was skipped or failed
-  added?: boolean; // a line the planner added to a user's script
 }
 
 interface StoryState {
   kind: "story";
-  stage: "plan" | "scenes" | "join" | "captions";
+  v: 2;
+  stage: "plan" | "film" | "cut" | "join" | "captions";
   ref: string;
   plan?: Submitted;
-  scenes: Scene[];
-  speed?: number; // narration speed after fitting the chosen length
-  refit?: boolean; // runs from before refits: narration already re-read once
-  refits?: number; // times the narration was re-read to fit the length (at most MAX_REFITS)
-  timed?: boolean; // every scene's length is set
-  shortened?: boolean; // the plan was too long and went back once to be tightened
-  cast?: string; // recurring side characters and objects, described once so every scene draws them the same
+  cast?: string;
+  voices?: Record<string, string>;
+  shots: Shot[];
   join?: Submitted;
   joined?: string;
   caption?: Submitted;
@@ -110,476 +93,397 @@ interface StoryState {
   lastPoll?: number;
 }
 
-const PLANNER = `You write short animated story videos for social media, like the viral AI animated shorts: the story
-HAPPENS on screen in a sequence of cinematic scenes while a narrator tells it. One original main character stars.
-Turn the user's idea into exactly N scenes, in story order, with about CHARS characters of narration in total.
-Reply with JSON only, no code fences:
-{"cast":"...","scenes":[{"visual":"...","line":"...","talk":false,"camera":"..."}]}
-- "cast": one or two sentences that pin down every recurring side character, animal and key object, exactly (species,
-  breed, colours, size, clothing, hair, materials), e.g. "Pip: a small bright-green parrot with a red forehead; the
-  shop owner: a tall thin old man with a grey beard and a brown leather apron". Every scene uses them exactly so.
-  Not the main character (they come from a reference image). Empty if there are none.
-- The idea may be one vague sentence. Then invent a fun, specific mini-story around it: a scroll-stopping hook in scene 1,
-  concrete places and moments, the character's personality, rising tension or surprise, and a twist, punchline or payoff
-  in the last scene. Never pad with filler like "let's get started".
-- "line": the narration heard over that scene, ${LINE_MIN}-${LINE_MAX} characters. A gripping storyteller voice: short,
-  vivid sentences that flow from scene to scene as one continuous story. Tell it in first person ("I") when the idea is
-  told as I/my, otherwise in third person using the character's name. If the user quoted words, use them exactly.
-- "visual": what HAPPENS on screen in that moment, in one sentence: the event itself, who does what, their reactions,
-  any other people, animals or objects involved (invented, described the same way every time they appear), the
-  setting and lighting. Show, don't tell: the picture acts out what the line says; never the character standing and
-  explaining it. Think like a film director: a striking establishing shot, then varied shots (wide, medium,
-  close-up reaction, over-the-shoulder, a close insert of a key object), ending on a memorable final image. The main
-  character is in most scenes, not necessarily all. If a note, sign or screen with words matters to the story, put
-  its exact words in quotes; otherwise no writing anywhere. No logos or real people.
-- "talk": false for every scene: the narration plays over the action. ONLY if the user explicitly asks for the
-  character speaking to camera (e.g. "to camera", "vlog", "talking head") may some scenes be true, at most half of
-  them; then the line is what the character says to camera, facing it in a medium close-up.
-- "camera": the camera move for the scene, one of: ${CAMERA_MOVES}.
+const RULES = `- "visual": one sentence for the shot's first frame: who is in it and where, their expression and pose, the framing
+  (close-up, medium, wide, insert), setting and lighting. When someone speaks, their face is clearly visible.
+- "action": one sentence: what moves and happens during the shot (gestures, reactions, movement). Big, readable acting.
+- "sound": the shot's sound effects and ambience, e.g. "door slams, rain on the window". Never music.
+- "camera": one of: ${CAMERA_MOVES}.
+- "cast": one or two sentences pinning down every recurring side character, animal and key object exactly (species,
+  age, colours, hair, clothing, materials), so they look the same in every shot. Not the main character (they come
+  from a reference image). Empty if there are none.
+- "voices": a short voice description (age, gender, tone, accent) for every character who speaks.
 Never depict real, identifiable people, minors in any suggestive context, sexual content or graphic violence.`;
+
+const PLANNER = `You write and direct short animated movies for social media, like the viral AI animated shorts: the story
+plays out on screen in fast cuts, the characters talk to each other with real reactions and sound effects. No narrator.
+MAIN
+Turn the user's idea into exactly N shots in story order. Reply with JSON only, no code fences:
+{"cast":"...","voices":{"Name":"..."},"shots":[{"visual":"...","action":"...","speaker":"Name","line":"...","sound":"...","camera":"..."}]}
+- The story: shot 1 hooks instantly (something surprising already happening), then clear stakes, escalating moments and
+  a twist or payoff in the last shot. If the idea is vague, invent a specific, fun story. Keep it funny, sweet or
+  exciting; dark only if the user asks for it.
+- Show it, never tell it: every shot is a moment happening, with characters acting and reacting. Mix close-ups of
+  whoever speaks, reaction close-ups, wide establishing shots, quick inserts of key objects and action shots.
+- "line": what the speaker says on screen in this shot: at most ${LINE_WORDS_MAX} words, natural and punchy, like a real
+  conversation between the characters. About two of every three shots have a line; the rest are silent reactions or
+  action, with "line" and "speaker" empty. Only someone in the shot speaks. If the user quoted words, use them exactly.
+- "speaker": the name of who says the line (a key in "voices"), "" when silent.
+${RULES}`;
+
+const SCRIPTED = `You direct a short animated movie for social media from the user's script: the story plays out on screen in
+fast cuts, the characters talk to each other with real reactions and sound effects. No narrator.
+MAIN
+The user wrote numbered lines; each is said on screen word for word, in order, by the main character unless the user's
+bracket names someone else. Never change, merge, split or drop a user line.
+Reply with JSON only, no code fences: {"cast":"...","voices":{"Name":"..."},"shots":[...]} where each shot is either
+  {"user":1,"speaker":"Name","visual":"...","action":"...","sound":"...","camera":"..."}  a user line, by its number
+  {"line":"","visual":"...","action":"...","sound":"...","camera":"..."}                 a silent shot (reaction, action, insert)
+  {"line":"...","speaker":"Name","visual":"...","action":"...","sound":"...","camera":"..."} a NEW line (only when told you may add lines)
+- Build each user line's shot from the user's bracketed description. Add silent shots between lines where the story
+  needs a reaction, an establishing shot or an action beat. Fast pacing; the last shot is a memorable payoff.
+- New lines: at most ${LINE_WORDS_MAX} words, in the user's story and voice.
+${RULES}`;
 
 function cut(s: unknown, max: number) {
   return String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
-function parsePlan(text: string, n: number): Scene[] | null {
+/** Who the main character is, for the planner. */
+function mainCharacter(params: Record<string, unknown>) {
+  const name = cut(params.character, 40);
+  const desc = cut(params.characterDesc, 400);
+  const voice = VOICES[params.voice as keyof typeof VOICES] ?? VOICES.Aria;
+  return (
+    `The main character${name ? ` is ${name}` : " is shown in a reference image; give them a name"}` +
+    `${desc ? `: ${desc}` : ""}. Their voice in "voices": ${voice.toLowerCase()} voice.`
+  );
+}
+
+function jsonOf(text: string): Record<string, unknown> | null {
   const m = /\{[\s\S]*\}/.exec(text);
   if (!m) return null;
   try {
-    const raw = (JSON.parse(m[0]) as { scenes?: unknown[] }).scenes;
-    if (!Array.isArray(raw)) return null;
-    const scenes = raw
-      .map((x) => x as Record<string, unknown>)
-      .map((x) => ({ visual: cut(x.visual, 400), line: cut(x.line, LINE_MAX + 30), talk: x.talk === true, camera: cut(x.camera, 60) || undefined }))
-      .filter((x) => x.visual && x.line.length >= 3)
-      .slice(0, n);
-    return scenes.length ? capTalk(scenes) : null;
+    return JSON.parse(m[0]) as Record<string, unknown>;
   } catch {
     return null;
   }
 }
 
-function parseCast(text: string): string | undefined {
-  const m = /\{[\s\S]*\}/.exec(text);
-  if (!m) return undefined;
-  try {
-    return cut((JSON.parse(m[0]) as { cast?: unknown }).cast, 500) || undefined;
-  } catch {
-    return undefined;
-  }
+function voicesOf(raw: Record<string, unknown> | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  const v = raw?.voices;
+  if (v && typeof v === "object") for (const [k, d] of Object.entries(v).slice(0, 8)) out[cut(k, 40)] = cut(d, 120);
+  return out;
 }
 
-/** The story is shown, not told: at most half of the scenes may be the character talking to camera. */
-export function capTalk<T extends { talk: boolean }>(scenes: T[]): T[] {
-  let left = Math.ceil(scenes.length / 2);
-  return scenes.map((s) => (s.talk && left-- > 0 ? s : { ...s, talk: false }));
-}
+const capWords = (line: string) => line.split(" ").slice(0, LINE_WORDS_MAX + 2).join(" ");
 
-/** Seconds of speech, from ElevenLabs word timestamps (several shapes seen), else estimated from the text. */
-function speechSeconds(result: Record<string, unknown>, text: string): number {
-  let max = 0;
-  const walk = (v: unknown, key = "") => {
-    if (Array.isArray(v)) v.forEach((x) => walk(x, key));
-    else if (v && typeof v === "object") Object.entries(v).forEach(([k, x]) => walk(x, k));
-    else if (typeof v === "number" && /end/i.test(key) && v > max && v < 600) max = v;
+function toShot(x: Record<string, unknown>, line: string, user = false): Shot {
+  const spoken = cut(line, 200);
+  const speaker = spoken ? cut(x.speaker, 40) : "";
+  return {
+    visual: cut(x.visual, 400) || "the main character in a fitting setting",
+    action: cut(x.action, 300),
+    speaker: NARRATOR.test(speaker) ? "" : speaker,
+    line: spoken,
+    sound: cut(x.sound, 160),
+    camera: cut(x.camera, 60) || undefined,
+    user,
+    clipSec: clipSecondsFor(spoken),
   };
-  walk(result.timestamps);
-  return max > 0 ? max : text.length / 14;
 }
 
-function scenePrompt(s: Scene, aspect: string, lookKey: unknown, cast?: string) {
+function rawShots(raw: Record<string, unknown> | null): Record<string, unknown>[] | null {
+  const shots = raw?.shots ?? raw?.scenes;
+  return Array.isArray(shots) ? shots.filter((x) => x && typeof x === "object").map((x) => x as Record<string, unknown>) : null;
+}
+
+/** An idea turned into shots, keeping at most `n`. Spoken lines are capped to fit a 4 s clip. */
+export function parseShots(text: string, n: number): Shot[] | null {
+  const shots = rawShots(jsonOf(text))
+    ?.map((x) => toShot(x, capWords(cut(x.line, 200))))
+    .slice(0, n);
+  return shots?.length ? shots : null;
+}
+
+/**
+ * With a user-written script every user line is said exactly, in order: the model only adds shots around them (silent
+ * ones always, new lines only when the script is short). Anything malformed falls back to one shot per user line.
+ */
+export function applyScript(text: string, script: ScriptLine[], maxShots: number, mayAddLines: boolean): Shot[] {
+  const plain = script.map((s) => toShot({ visual: s.hint ?? "" }, s.line, true));
+  const planned = rawShots(jsonOf(text));
+  if (!planned) return plain;
+  const out: Shot[] = [];
+  let next = 0;
+  let room = maxShots - script.length;
+  for (const p of planned) {
+    if (Number.isInteger(p.user)) {
+      if (Number(p.user) !== next + 1) return plain; // out of order or repeated: don't trust the plan
+      out.push(toShot({ ...p, visual: p.visual || script[next].hint }, script[next].line, true));
+      next++;
+    } else if (room > 0) {
+      const line = cut(p.line, 200);
+      if (line && !mayAddLines) continue;
+      out.push(toShot(p, capWords(line)));
+      room--;
+    }
+  }
+  return next === script.length ? out : plain;
+}
+
+/**
+ * Keeps the plan within the clip seconds it was priced at (one 4 s clip per planned shot) and within the chosen length:
+ * spoken shots play their whole clip, so they must fit `seconds` with room for the silent ones. Drops silent shots from
+ * the middle first, then (only for an idea, never a user line) spoken ones.
+ */
+export function fitPlan(shots: Shot[], seconds: number, plannedShots: number): Shot[] {
+  const out = [...shots];
+  const clipBudget = plannedShots * 4;
+  const over = () => {
+    const clips = out.reduce((n, s) => n + s.clipSec, 0);
+    const spoken = out.filter((s) => s.line).reduce((n, s) => n + s.clipSec - 0.8, 0); // spoken shots may lose 0.8 s
+    const silent = out.filter((s) => !s.line).length;
+    return clips > clipBudget || spoken + silent * SHOT_MIN_SEC > seconds;
+  };
+  const dropWhere = (ok: (s: Shot) => boolean) => {
+    for (let i = out.length - 2; i >= 1; i--) if (ok(out[i])) return out.splice(i, 1).length > 0;
+    return false;
+  };
+  while (over() && out.length > 1) {
+    if (dropWhere((s) => !s.line)) continue;
+    if (dropWhere((s) => !s.user)) continue;
+    break;
+  }
+  // Too few shots to fill the video (e.g. a short script planned sparsely): add silent reaction beats after spoken shots.
+  const capacity = () => out.reduce((n, s) => n + (s.line ? s.clipSec : SILENT_MAX_SEC), 0);
+  for (let k = 0; capacity() < seconds && out.length < plannedShots && k < plannedShots; k++) {
+    const spoken = out.map((s, i) => (s.line ? i : -1)).filter((i) => i >= 0);
+    const at = spoken.length ? spoken[k % spoken.length] : out.length - 1;
+    const base = out[at];
+    out.splice(at + 1, 0, {
+      visual: `${sentence(base.visual)} A moment later: a close-up reaction.`,
+      action: "A silent reaction beat: expressions change, small natural movement, no one speaks.",
+      speaker: "",
+      line: "",
+      sound: base.sound,
+      camera: "slow push in",
+      clipSec: 4,
+    });
+  }
+  return out;
+}
+
+const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
+
+/**
+ * Once every shot is filmed: how much of each clip to use so the shots add up to exactly `seconds`. Spoken shots keep
+ * their whole clip (the line runs through it); silent shots share the rest, 1.5-4 s each. If the silent ones can't
+ * absorb it all, spoken shots give up a little of their clip's tail (at most 0.8 s, usually the pause after the line).
+ */
+export function shotLengths(shots: { line: string; clipSec: number }[], seconds: number): number[] {
+  const len = shots.map((s) => s.clipSec as number);
+  const silent = shots.map((s, i) => (s.line ? -1 : i)).filter((i) => i >= 0);
+  const spoken = len.reduce((n, l, i) => n + (shots[i].line ? l : 0), 0);
+  let rest = seconds - spoken;
+  let open = [...silent];
+  for (let round = 0; round < 8 && open.length; round++) {
+    const each = rest / open.length;
+    const clamped = open.filter((i) => each < SHOT_MIN_SEC || each > Math.min(SILENT_MAX_SEC, shots[i].clipSec));
+    if (!clamped.length) {
+      for (const i of open) len[i] = each;
+      break;
+    }
+    for (const i of clamped) {
+      len[i] = each < SHOT_MIN_SEC ? SHOT_MIN_SEC : Math.min(SILENT_MAX_SEC, shots[i].clipSec);
+      rest -= len[i];
+    }
+    open = open.filter((i) => !clamped.includes(i));
+  }
+  const excess = len.reduce((a, b) => a + b, 0) - seconds;
+  const talk = shots.map((s, i) => (s.line ? i : -1)).filter((i) => i >= 0);
+  if (excess > 0.02 && talk.length) for (const i of talk) len[i] -= Math.min(0.8, excess / talk.length);
+  return len.map((l) => Math.round(l * 100) / 100);
+}
+
+function framePrompt(s: Shot, aspect: string, lookKey: unknown, cast?: string) {
   return (
     `${look(lookKey).frame}. Keep the art style of the reference image, and whenever the main character is in the shot, ` +
-    `they look exactly like the reference (same face, hairstyle, outfit and proportions). The scene: ${s.visual}` +
+    `they look exactly like the reference (same face, hairstyle, outfit and proportions). The shot: ${sentence(s.visual)}` +
     (cast ? ` Anyone or anything below that appears looks exactly as described: ${cast}` : "") +
-    (s.talk
-      ? " They face the camera, medium close-up, face and mouth clearly visible, mouth gently closed."
-      : " Caught mid-action, expressive poses, a moment from a film, not a posed portrait.") +
-    ` One ${aspect} frame. No captions, subtitles or watermark.` +
+    (s.line ? ` ${s.speaker || "The speaker"}'s face is clearly visible, mouth closed.` : "") +
+    ` A moment from a film, caught mid-action, expressive faces. One ${aspect} frame. No captions, subtitles or watermark.` +
     (/"[^"]+"/.test(s.visual)
       ? " The only writing in the image is the quoted words, spelled exactly."
       : " No text, labels, signs or writing anywhere in the image.")
   );
 }
 
-function motionPrompt(s: Scene, lookKey: unknown) {
-  const camera = s.camera ? `Camera: ${s.camera}. ` : "Camera: slow cinematic dolly in. ";
+export function clipPrompt(s: Shot, lookKey: unknown, voices: Record<string, string> | undefined) {
+  const voice = s.speaker ? voices?.[s.speaker] : undefined;
   return (
-    `${camera}${s.visual} ${look(lookKey).motion}. The characters act the moment out with clear, expressive movement ` +
-    `and reactions; dynamic but smooth. Nobody speaks; mouths stay closed.`
+    `${s.camera ? `Camera: ${s.camera}. ` : ""}${sentence(s.action || s.visual)} ` +
+    (s.line ? `${s.speaker || "The character in focus"}${voice ? ` (${voice})` : ""} says, lips in sync: "${s.line}" ` : "No one speaks. ") +
+    `Sound: ${s.sound || "natural ambient sound of the scene"}. No background music, no narrator. ` +
+    `${look(lookKey).motion}, cinematic.`
   );
 }
 
-function avatarPrompt(s: Scene) {
+function film(s: Shot, aspect: string, lookKey: unknown, voices: Record<string, string> | undefined) {
+  return submit(FAL_MODELS.shotClip, {
+    prompt: clipPrompt(s, lookKey, voices),
+    image_url: s.image,
+    aspect_ratio: aspect,
+    duration: `${s.clipSec}s`,
+    resolution: "720p",
+    generate_audio: true,
+    auto_fix: true,
+    negative_prompt: "background music, narrator voice-over, subtitles, captions, text, watermark",
+  });
+}
+
+/** A short script may be filled out with new lines around the user's (~1.5 spoken words a second of video). */
+function mayAddLines(script: ScriptLine[], seconds: number) {
+  const words = script.reduce((n, l) => n + l.line.split(/\s+/).length, 0);
+  return words < seconds * 1.5;
+}
+
+function scriptedRequest(prompt: string, script: ScriptLine[], seconds: number, maxShots: number) {
   return (
-    `Talking to camera with natural, expressive facial expressions, lively eyebrows and hand gestures that match the words, ` +
-    `subtle body movement, slow cinematic push-in. Mood and setting: ${s.visual}`
+    `${prompt}\n\nThere are ${script.length} numbered lines. Make at most ${maxShots} shots in total for a ${seconds}-second ` +
+    `video, keeping every user line, in order. ` +
+    (mayAddLines(script, seconds)
+      ? "The script is short: you may add new lines before, between or after the user's to complete the story."
+      : "Add no new lines: only silent shots around the user's.")
   );
-}
-
-function voiceOverClip(s: Scene, lookKey: unknown) {
-  const seconds = s.clipSec ?? ((s.dur ?? 10) + (s.lead ?? 0) <= SIX_SEC_SHOT_MAX ? "6" : "10");
-  return submit(FAL_MODELS.sceneClip, { prompt: motionPrompt(s, lookKey), image_url: s.image, duration: seconds });
-}
-
-const SCRIPTED = `You plan the shots for a short animated story video starring one original character: the story HAPPENS
-on screen while the lines are heard over it. The user wrote numbered script lines; each is heard word for word, in
-order. Never change, merge, split or drop a user line.
-Reply with JSON only, no code fences: {"cast":"...","scenes":[...]} where "cast" pins down every recurring side
-character, animal and key object exactly (species, colours, size, clothing), so they look the same in every scene (not
-the main character; empty if none), and each scene is either
-  {"user":1,"visual":"...","talk":false,"camera":"..."}     a user line, by its number
-  {"line":"...","visual":"...","talk":false,"camera":"..."} a NEW line you write (only when told you may add scenes)
-- "visual": what HAPPENS on screen while that line is heard, in one sentence, built from the user's bracketed
-  description: the event itself, who does what, reactions, other people or objects involved (described the same way
-  each time), setting, lighting. Show, don't tell: act out what the line says. Think like a film director: a
-  striking opening image, varied shots (wide, medium, close-up reaction, close insert of an object), a memorable final
-  image. If a note, sign or card is shown, put the exact words it shows (taken from the line) in quotes. No logos or
-  real people.
-- "talk": false (the line plays over the action), unless the user's bracket says the character says it to camera
-  (e.g. "to camera", "talking head", "vlog"); then true, framed facing the camera in a medium close-up.
-- "camera": the camera move for the scene, one of: ${CAMERA_MOVES}.
-- New lines (${LINE_MIN}-${LINE_MAX} characters) must fit the user's story and voice: set it up, bridge gaps, or add a payoff.
-Never depict real, identifiable people, minors in any suggestive context, sexual content or graphic violence.`;
-
-/**
- * With a user-written script the user's lines are always spoken exactly, in order: the model only adds shots and, for a
- * short script, extra scenes around them. Anything malformed falls back to one scene per user line.
- */
-const TO_CAMERA = /to (the )?camera|talking head|vlog/i;
-
-export function applyScript(text: string, script: ScriptLine[], maxScenes: number): Scene[] {
-  const plain = script.map((s) => ({
-    line: s.line,
-    visual: s.hint || "the character in a fitting setting",
-    talk: TO_CAMERA.test(s.hint ?? ""),
-  }));
-  const planned = parsePlanLoose(text);
-  if (!planned) return capTalk(plain);
-  const out: Scene[] = [];
-  let next = 0;
-  let extra = maxScenes - script.length;
-  for (const p of planned) {
-    if (p.user != null) {
-      if (p.user !== next + 1) return capTalk(plain); // out of order or repeated: don't trust the plan
-      out.push({ line: script[next].line, visual: p.visual || plain[next].visual, talk: p.talk, camera: p.camera });
-      next++;
-    } else if (p.line && extra > 0) {
-      out.push({ line: p.line, visual: p.visual || "the character in a fitting setting", talk: p.talk, camera: p.camera, added: true });
-      extra--;
-    }
-  }
-  return capTalk(next === script.length ? out : plain);
-}
-
-function parsePlanLoose(text: string): { visual: string; talk: boolean; user: number | null; line: string; camera?: string }[] | null {
-  const m = /\{[\s\S]*\}/.exec(text);
-  if (!m) return null;
-  try {
-    const raw = (JSON.parse(m[0]) as { scenes?: unknown[] }).scenes;
-    if (!Array.isArray(raw)) return null;
-    return raw
-      .map((x) => x as Record<string, unknown>)
-      .map((x) => ({
-        visual: cut(x.visual, 400),
-        talk: x.talk === true,
-        user: Number.isInteger(x.user) ? Number(x.user) : null,
-        line: cut(x.line, LINE_MAX + 30),
-        camera: cut(x.camera, 60) || undefined,
-      }));
-  } catch {
-    return null;
-  }
-}
-
-/** A script well short of the chosen length may be filled out with new scenes around the user's lines. */
-function scriptedRequest(prompt: string, script: ScriptLine[], seconds: number, maxScenes: number) {
-  const spoken = script.reduce((n, l) => n + l.line.length, 0);
-  const target = narrationChars(seconds, maxScenes);
-  const room = maxScenes - script.length;
-  const fill = spoken < target * 0.75 && room > 0;
-  return (
-    `${prompt}\n\nThere are ${script.length} numbered lines (${spoken} characters spoken). ` +
-    (fill
-      ? `The video should be about ${seconds} seconds (~${target} characters), so add up to ${room} new scenes before, between ` +
-        `or after the user's lines (about ${target - spoken} characters in total), keeping every user line, in order.`
-      : `Return exactly ${script.length} scenes, one per user line, in order, and no new lines.`)
-  );
-}
-
-/** Tells the planner who the character is, so the story uses their name rather than inventing one. */
-function characterNote(name: unknown) {
-  const n = cut(name, 40);
-  return n ? `\n\nThe character is called ${n}. Use that name if the story names them.` : "";
-}
-
-const SHORTEN = `You tighten the narration of a short animated story video. You get its scenes as JSON. Rewrite only the
-"line" fields so all lines together have at most LIMIT characters: keep every scene, its order, the hook, the story and
-the payoff, cutting filler words. Keep "visual", "talk" and "camera" unchanged. Reply with the same JSON only, no code
-fences: {"scenes":[{"visual":"...","line":"...","talk":false,"camera":"..."}]}`;
-
-const chars = (scenes: { line: string }[]) => scenes.reduce((n, s) => n + s.line.length, 0);
-
-/**
- * Last resort so a video is never longer than chosen: drops scenes from the middle (never the hook or the ending, and
- * never a line the user wrote) until the narration fits.
- */
-export function fitLength<T extends { line: string; added?: boolean }>(scenes: T[], maxChars: number, scripted: boolean): T[] {
-  const out = [...scenes];
-  while (chars(out) > maxChars) {
-    let drop = -1;
-    for (let i = out.length - 2; i >= 1; i--) if (!scripted || out[i].added) { drop = i; break; }
-    if (drop < 0) break;
-    out.splice(drop, 1);
-  }
-  return out;
 }
 
 export async function startStory(gen: Generation, ref: string): Promise<StepResult> {
   const n = Number(gen.params.scenes);
+  const seconds = Number(gen.params.seconds);
   const script = userScript(gen.prompt);
   const job = await submit(FAL_MODELS.storyPlanner, {
     model: FAL_MODELS.storyPlannerModel,
-    system_prompt: script.length
-      ? SCRIPTED
-      : PLANNER.replace("exactly N scenes", `exactly ${n} scenes`)
-          .replace("about CHARS", `about ${narrationChars(Number(gen.params.seconds), n)}`),
-    prompt:
-      (script.length ? scriptedRequest(gen.prompt, script, Number(gen.params.seconds), n) : `Idea: ${gen.prompt}`) +
-      characterNote(gen.params.character),
-    max_tokens: 2500,
-    temperature: 0.7,
+    system_prompt: (script.length ? SCRIPTED : PLANNER).replace("MAIN", mainCharacter(gen.params)).replace("exactly N shots", `exactly ${n} shots`),
+    prompt: script.length ? scriptedRequest(gen.prompt, script, seconds, n) : `Idea for a ${seconds}-second video: ${gen.prompt}`,
+    max_tokens: 4000,
+    temperature: 0.8,
   });
-  const st: StoryState = { kind: "story", stage: "plan", ref, plan: job, scenes: [], progress: "Writing the scenes…" };
+  const st: StoryState = { kind: "story", v: 2, stage: "plan", ref, plan: job, shots: [], progress: "Writing the screenplay…" };
   return { state: "running", provider_state: st as unknown as Record<string, unknown> };
 }
 
-/** Advances one scene as far as its finished jobs allow. Returns an error message if the scene can't be made. */
-async function advanceScene(s: Scene, i: number, st: StoryState, voice: string, lookKey: unknown): Promise<string | null> {
-  const all = st.scenes;
-  const speed = st.speed ?? VOICE_SPEED;
-  if (s.final) return null;
-
-  if (s.tts && !s.audio) {
-    const c = await check(s.tts);
-    if ("failed" in c) return `voice: ${c.failed}`;
-    if (c.done) {
-      const audio = firstUrl(c.result, "audio");
-      if (!audio) return "voice: no audio";
-      const dur = speechSeconds(c.result, s.line);
-      if (dur > TEN_SEC_SHOT_MAX - 0.1 && !s.sped && speed < SPEED_MAX) {
-        // Too long for one shot (a 10 s clip): read it again a little faster.
-        s.sped = true;
-        s.tts = await submit(FAL_MODELS.tts, ttsInput(s, i, all, voice, Math.min(SPEED_MAX, speed * (dur / 9.5) * 1.02)));
-      } else {
-        s.audio = audio;
-        s.dur = dur;
-      }
-    }
-  }
+/** Advances one shot as far as its finished jobs allow. Returns an error message if the shot can't be made. */
+async function advanceShot(s: Shot, aspect: string, lookKey: unknown, st: StoryState): Promise<string | null> {
+  if (s.video || s.dropped) return null;
   if (s.img && !s.image) {
     const c = await check(s.img);
-    if ("failed" in c) return `start frame: ${c.failed}`;
-    if (c.done) {
-      s.image = firstUrl(c.result, "images") ?? undefined;
-      if (!s.image) return "start frame: no image";
-    }
+    if ("failed" in c) return `frame: ${c.failed}`;
+    if (!c.done) return null;
+    s.image = firstUrl(c.result, "images") ?? undefined;
+    if (!s.image) return "frame: no image";
   }
-  // Shots start once every scene's length is known (timeScenes).
-  if (st.timed && s.audio && s.image && !s.avatar && !s.clip && !s.trimmed) {
-    if (s.talk && (s.dur ?? 0) >= 1) s.avatar = await submit(FAL_MODELS.avatar, { image_url: s.image, audio_url: s.audio, prompt: avatarPrompt(s) });
-    else s.clip = await voiceOverClip(s, lookKey);
+  if (s.image && !s.clip) {
+    s.tries = (s.tries ?? 0) + 1;
+    s.clip = await film(s, aspect, lookKey, st.voices);
+    return null;
   }
-  if (s.avatar && !s.final && !s.clip && !s.trimmed) {
-    const c = await check(s.avatar);
-    if ("failed" in c || (c.done && !firstUrl(c.result, "video"))) {
-      // Keep the scene as voice-over over a moving shot rather than fail the whole video.
-      console.warn("story avatar fell back to voice-over", "failed" in c ? c.failed : "no video");
-      s.voiceOver = true;
-      s.clip = await voiceOverClip(s, lookKey);
-    } else if (c.done) {
-      // The avatar pads its clip ~1.5 s past the voice: trim it to the line (free) so scenes run back to back.
-      s.video = firstUrl(c.result, "video")!;
-      s.mux = await submit(FAL_MODELS.muxAudio, { video_url: s.video, audio_url: s.audio, video_fill: "freeze" });
-      s.avatar = undefined;
-      s.trimmed = true;
-    }
-  }
-  if (s.clip && !s.video) {
+  if (s.clip) {
     const c = await check(s.clip);
-    if ("failed" in c) return `clip: ${c.failed}`;
-    if (c.done) {
-      s.video = firstUrl(c.result, "video") ?? undefined;
-      if (!s.video) return "clip: no video";
-      // The clip is cut to its beat + line: the line starts after the beat, and the scene ends when the line does.
-      s.mux = await submit(FAL_MODELS.muxAudio, {
-        video_url: s.video,
-        audio_url: s.audio,
-        video_fill: "freeze",
-        ...(s.lead ? { start_offset: Math.round(s.lead * 100) / 100 } : {}),
-      });
-    }
-  }
-  if (s.mux && !s.final) {
-    const c = await check(s.mux);
-    if ("failed" in c && s.trimmed) {
-      s.final = s.video; // trimming is cosmetic: keep the untrimmed avatar clip
-      return null;
-    }
-    if ("failed" in c) return `voice-over: ${c.failed}`;
-    if (c.done) {
-      s.final = firstUrl(c.result, "video") ?? undefined;
-      if (!s.final) return "voice-over: no video";
+    const url = "done" in c && c.done ? firstUrl(c.result, "video") : null;
+    if ("failed" in c || (c.done && !url)) {
+      console.warn("story shot failed", "failed" in c ? c.failed : "no video", "try", s.tries);
+      if ((s.tries ?? 0) < 2) s.clip = undefined; // film it again once
+      else s.dropped = true; // leave it out rather than lose the whole video
+    } else if (url) {
+      s.video = url;
     }
   }
   return null;
 }
 
-/**
- * Once every line has been read: makes the scenes add up to exactly `seconds`. Narration that is too long or too short
- * for the chosen length is read again once, faster or slower (0.9-1.2×). Then the time left over becomes a silent beat
- * at the start of the moving shots (each at least MIN_SHOT_SEC, kept within a 6 s clip where it can be). Talking scenes
- * last as long as their line, because the lips follow it from the first frame.
- */
-async function timeScenes(st: StoryState, seconds: number, voice: string) {
-  const scenes = st.scenes;
-  const spoken = scenes.reduce((n, s) => n + (s.dur ?? 0), 0);
-  const shots = scenes.filter((s) => !s.talk);
-  const ideal = seconds - BEAT_SEC * shots.length;
-  const speed = st.speed ?? VOICE_SPEED;
-  const refits = st.refits ?? (st.refit ? 1 : 0);
-  if (refits < MAX_REFITS) {
-    // ElevenLabs' speed setting changes the length more than proportionally, so each correction is damped.
-    const fix = speed * Math.pow(spoken / ideal, 0.8);
-    let next = speed;
-    if (spoken > seconds - 0.1 * shots.length) next = Math.min(SPEED_MAX, fix);
-    else if (spoken < ideal * 0.93) next = Math.max(SPEED_MIN, fix);
-    if (Math.abs(next - speed) > 0.02) {
-      st.refits = refits + 1;
-      st.speed = Math.round(next * 100) / 100;
-      await Promise.all(
-        scenes.map(async (s, i) => {
-          s.audio = undefined;
-          s.dur = undefined;
-          s.sped = false;
-          s.tts = await submit(FAL_MODELS.tts, ttsInput(s, i, scenes, voice, st.speed));
-        }),
-      );
-      st.progress = "Timing the voice to the video length…";
-      return;
-    }
-  }
-  let rest = seconds - spoken;
-  for (const s of scenes) s.lead = 0;
-  const give = (cap: (s: Scene) => number) => {
-    for (let round = 0; round < 8 && rest > 0.01; round++) {
-      const open = shots.filter((s) => cap(s) - (s.dur! + s.lead!) > 0.01);
-      if (!open.length) return;
-      const share = rest / open.length;
-      for (const s of open) {
-        const add = Math.min(share, cap(s) - (s.dur! + s.lead!));
-        s.lead! += add;
-        rest -= add;
-      }
-    }
-  };
-  give(() => MIN_SHOT_SEC); // no moving shot shorter than MIN_SHOT_SEC
-  give((s) => Math.max(SIX_SEC_SHOT_MAX, s.dur! + s.lead!)); // then share the rest, within 6 s clips
-  give(() => TEN_SEC_SHOT_MAX); // and only then let shots grow into 10 s clips
-  for (const s of shots) {
-    s.lead = Math.round(s.lead! * 100) / 100;
-    s.clipSec = s.dur! + s.lead <= SIX_SEC_SHOT_MAX ? "6" : "10";
-  }
-  if (Math.abs(rest) > 0.3) console.warn("story length off by", rest.toFixed(1), "s");
-  st.timed = true;
-}
-
-function ttsInput(s: Scene, i: number, all: Scene[], voice: string, speed = VOICE_SPEED) {
-  return {
-    text: s.line,
-    voice,
-    speed,
-    timestamps: true,
-    // Neighbouring lines keep the intonation continuous across scenes.
-    ...(i > 0 ? { previous_text: all[i - 1].line } : {}),
-    ...(i < all.length - 1 ? { next_text: all[i + 1].line } : {}),
-  };
-}
-
 export async function pollStory(gen: Generation): Promise<StepResult> {
   const st = gen.provider_state as unknown as StoryState;
+  if (st.v !== 2) return { state: "failed", error: "This video was started before an update. Please make it again." };
   if (st.lastPoll && Date.now() - st.lastPoll < 3000) return { state: "running", provider_state: gen.provider_state };
-  const raw = gen.params as { seconds: number; voice: string; aspect: string; look?: string; captions: boolean; captionStyle?: keyof typeof CAPTION_STYLES; scenes: number };
-  const p = { ...raw, captionStyle: raw.captionStyle ?? "pop" }; // runs started before styles existed
+  const raw = gen.params as { seconds: number; scenes: number; aspect: string; look?: string; captions: boolean; captionStyle?: keyof typeof CAPTION_STYLES };
+  const p = { ...raw, captionStyle: raw.captionStyle ?? "pop" };
   const running = (): StepResult => ({ state: "running", provider_state: { ...st, lastPoll: Date.now() } as unknown as Record<string, unknown> });
 
   if (st.stage === "plan") {
     const c = await check(st.plan!);
-    if ("failed" in c) return { state: "failed", error: "Writing the scenes failed." };
+    if ("failed" in c) return { state: "failed", error: "Writing the screenplay failed." };
     if (!c.done) return running();
-    const script = userScript(gen.prompt);
     const output = String(c.result.output ?? "");
-    let scenes = script.length ? applyScript(output, script, p.scenes) : parsePlan(output, p.scenes);
-    if (st.shortened && !scenes) scenes = st.scenes; // the tightened plan was unusable: keep the first one
-    if (!scenes) return { state: "failed", error: "The scene writer returned something unusable." };
-    st.cast ??= parseCast(output);
-    const maxChars = p.seconds * FIT_CHARS_PER_SEC;
-    if (!script.length && !st.shortened && chars(scenes) > maxChars) {
-      // Too much narration for the chosen length: one cheap pass to tighten it.
-      st.shortened = true;
-      st.scenes = scenes;
-      st.plan = await submit(FAL_MODELS.storyPlanner, {
-        model: FAL_MODELS.storyPlannerModel,
-        system_prompt: SHORTEN.replace("LIMIT", String(narrationChars(p.seconds, scenes.length))),
-        prompt: JSON.stringify({ scenes: scenes.map(({ visual, line, talk, camera }) => ({ visual, line, talk, camera })) }),
-        max_tokens: 2500,
-        temperature: 0.3,
-      });
-      st.progress = "Tightening the script…";
-      return running();
-    }
-    scenes = fitLength(scenes, maxChars, script.length > 0);
-    st.scenes = scenes;
-    // Start every scene's voice and start frame at once.
+    const script = userScript(gen.prompt);
+    const planned = script.length ? applyScript(output, script, p.scenes, mayAddLines(script, p.seconds)) : parseShots(output, p.scenes);
+    if (!planned) return { state: "failed", error: "The screenplay came back unusable." };
+    const parsed = jsonOf(output);
+    st.cast = cut(parsed?.cast, 500) || undefined;
+    st.voices = voicesOf(parsed);
+    st.shots = fitPlan(planned, p.seconds, p.scenes);
     await Promise.all(
-      scenes.map(async (s, i) => {
-        [s.tts, s.img] = await Promise.all([
-          submit(FAL_MODELS.tts, ttsInput(s, i, scenes, p.voice)),
-          submit(FAL_MODELS.imageWithRef, { prompt: scenePrompt(s, p.aspect, raw.look, st.cast), image_urls: [st.ref], aspect_ratio: p.aspect, resolution: "1K", num_images: 1 }),
-        ]);
+      st.shots.map(async (s) => {
+        s.img = await submit(FAL_MODELS.imageWithRef, {
+          prompt: framePrompt(s, p.aspect, raw.look, st.cast),
+          image_urls: [st.ref],
+          aspect_ratio: p.aspect,
+          resolution: "1K",
+          num_images: 1,
+        });
       }),
     );
-    st.stage = "scenes";
-    st.progress = `Making ${scenes.length} scenes…`;
+    st.stage = "film";
+    st.progress = `Filming ${st.shots.length} shots…`;
     return running();
   }
 
-  if (st.stage === "scenes") {
-    const errors = await Promise.all(st.scenes.map((s, i) => advanceScene(s, i, st, p.voice, raw.look)));
+  if (st.stage === "film") {
+    const errors = await Promise.all(st.shots.map((s) => advanceShot(s, p.aspect, raw.look, st)));
     const err = errors.find(Boolean);
     if (err) {
-      console.error("story scene failed", gen.id, err);
-      return { state: "failed", error: "One of the scenes couldn't be made." };
+      console.error("story shot failed", gen.id, err);
+      return { state: "failed", error: "One of the shots couldn't be made." };
     }
-    if (!st.timed && st.scenes.every((s) => s.audio)) await timeScenes(st, p.seconds, p.voice);
-    const done = st.scenes.filter((s) => s.final).length;
-    if (st.timed) st.progress = `Scenes ready: ${done} of ${st.scenes.length}`;
-    if (done < st.scenes.length) return running();
-    const urls = st.scenes.map((s) => s.final!);
+    st.progress = `Shots filmed: ${st.shots.filter((s) => s.video).length} of ${st.shots.length}`;
+    if (st.shots.some((s) => !s.video && !s.dropped)) return running();
+    const kept = st.shots.filter((s) => s.video);
+    if (kept.length < Math.max(1, Math.ceil(st.shots.length * 0.6))) return { state: "failed", error: "Too many shots couldn't be filmed." };
+    st.shots = kept;
+    const lens = shotLengths(kept, p.seconds);
+    await Promise.all(
+      kept.map(async (s, i) => {
+        s.len = lens[i];
+        if (s.len >= s.clipSec - 0.05) {
+          s.final = s.video;
+          return;
+        }
+        // Silent shots start a beat in, past the still first frame; spoken ones from the start so the line is whole.
+        const start = s.line ? 0 : Math.round(Math.min(0.5, s.clipSec - s.len) * 100) / 100;
+        s.trim = await submit(FAL_MODELS.trimVideo, { video_url: s.video, start_time: start, duration: s.len });
+      }),
+    );
+    st.stage = "cut";
+    st.progress = "Editing…";
+    return running();
+  }
+
+  if (st.stage === "cut") {
+    for (const s of st.shots) {
+      if (s.final || !s.trim) continue;
+      const c = await check(s.trim);
+      const url = "done" in c && c.done ? firstUrl(c.result, "video") : null;
+      if ("failed" in c || (c.done && !url)) {
+        console.warn("story trim failed; using the whole clip", "failed" in c ? c.failed : "no video");
+        s.final = s.video;
+      } else if (url) s.final = url;
+    }
+    if (st.shots.some((s) => !s.final)) return running();
+    const urls = st.shots.map((s) => s.final!);
     if (urls.length === 1) st.joined = urls[0];
     else st.join = await submit(FAL_MODELS.joinVideos, { video_urls: urls });
     st.stage = "join";
-    st.progress = "Putting the scenes together…";
+    st.progress = "Putting the shots together…";
     return running();
   }
 
   if (st.stage === "join") {
     if (!st.joined) {
       const c = await check(st.join!);
-      if ("failed" in c) return { state: "failed", error: "Joining the scenes failed." };
+      if ("failed" in c) return { state: "failed", error: "Joining the shots failed." };
       if (!c.done) return running();
       st.joined = firstUrl(c.result, "video") ?? undefined;
-      if (!st.joined) return { state: "failed", error: "Joining the scenes returned no video." };
+      if (!st.joined) return { state: "failed", error: "Joining the shots returned no video." };
     }
     if (!p.captions) return { state: "done", output: { url: st.joined, kind: "video" } };
     st.caption = await submit(FAL_MODELS.captions, { video_url: st.joined, language: "en", ...captionInput(p.captionStyle, p.aspect) });

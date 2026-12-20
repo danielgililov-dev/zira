@@ -66,7 +66,7 @@ export function StoryTool({ initialRef }: { initialRef?: string }) {
       <ToolHeader
         icon={<IconFilm className="h-7 w-7" />}
         title="Full Video"
-        subtitle="One prompt becomes an animated short: the story plays out scene by scene, with a narrator and captions, at exactly the length you pick."
+        subtitle="One prompt becomes a short animated movie: fast cuts, your characters talking to each other with lip-sync, sound effects and captions, at exactly the length you pick."
       />
       <Panel title="Who's the star?">
         <RefPicker value={ref} onChange={setRef} />
@@ -108,7 +108,7 @@ export function StoryTool({ initialRef }: { initialRef?: string }) {
           onChange={setAspect}
         />
       </Panel>
-      <Panel title="Voice">
+      <Panel title="Your character's voice">
         <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
           {(Object.keys(VOICES) as Voice[]).map((v) => (
             <button

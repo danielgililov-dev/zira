@@ -26,3 +26,9 @@ export function userScript(prompt: string): ScriptLine[] {
   }
   return out.length >= 2 ? out : [];
 }
+
+/** Length of the clip that holds a spoken line (Veo makes 4, 6 or 8 s clips; ~3 words a second with room to act). */
+export function clipSecondsFor(line: string): 4 | 6 | 8 {
+  const words = line.trim() ? line.trim().split(/\s+/).length : 0;
+  return words <= 11 ? 4 : words <= 17 ? 6 : 8;
+}

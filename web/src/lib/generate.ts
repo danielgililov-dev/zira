@@ -9,7 +9,7 @@ import {
 } from "./plans";
 import { CAPTION_KEYS } from "./captions";
 import { checkPrompt } from "./safety";
-import { userScript } from "./story-script";
+import { clipSecondsFor, userScript } from "./story-script";
 import { isOwner, type SessionUser } from "./session";
 import { getStore, type Generation } from "./store";
 
@@ -92,10 +92,11 @@ export function checkRequest(body: GenRequest): Checked {
       if (script.length > maxScenes) {
         throw new GenError(`Your script has ${script.length} scenes; a ${seconds}-second video fits up to ${maxScenes}. Pick a longer video or merge some lines.`);
       }
-      const tooLong = script.findIndex((l) => l.line.length > 150);
-      if (tooLong >= 0) throw new GenError(`Line ${tooLong + 1} is too long for one scene (150 characters max). Split it into two lines.`);
-      const spoken = script.reduce((n, l) => n + l.line.length, 0);
-      if (spoken > seconds * 17) {
+      const tooLong = script.findIndex((l) => clipSecondsFor(l.line) > 6 && l.line.split(/\s+/).length > 24);
+      if (tooLong >= 0) throw new GenError(`Line ${tooLong + 1} is too long for one shot (about 24 words max). Split it into two lines.`);
+      // Each spoken line plays in a clip of 4, 6 or 8 s; together they must fit the video.
+      const spokenSec = script.reduce((n, l) => n + clipSecondsFor(l.line) - 0.8, 0);
+      if (spokenSec > seconds) {
         throw new GenError(`Your lines take longer to say than ${seconds} seconds. Pick a longer video or shorten them.`);
       }
       return {
@@ -126,6 +127,7 @@ export async function startGeneration(user: SessionUser, c: Checked): Promise<Ge
     if (c.tool === "story") {
       c.params.look = typeof ref.params.style === "string" ? ref.params.style : "upload";
       if (ref.name) c.params.character = ref.name;
+      if (ref.tool === "character" && ref.prompt) c.params.characterDesc = ref.prompt.slice(0, 400);
     }
   }
   const provider = getProvider();
