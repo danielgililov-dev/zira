@@ -62,3 +62,32 @@ export async function persistOutput(gen: Generation, out: GenOutput): Promise<Ge
     return out; // keep the provider's URL rather than lose the result
   }
 }
+
+let silence: Promise<string | null> | null = null;
+
+/** 8 s of silence (16 kHz mono WAV), as a public file the AI tools can fetch: used to pad short voice lines. */
+export function silenceUrl(): Promise<string | null> {
+  if (process.env.STORY_SILENCE_URL) return Promise.resolve(process.env.STORY_SILENCE_URL);
+  silence ??= (async () => {
+    const s = storage();
+    if (!s) return null;
+    const rate = 16000, seconds = 8, bytes = rate * seconds * 2;
+    const wav = Buffer.alloc(44 + bytes);
+    wav.write("RIFF", 0); wav.writeUInt32LE(36 + bytes, 4); wav.write("WAVE", 8);
+    wav.write("fmt ", 12); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34);
+    wav.write("data", 36); wav.writeUInt32LE(bytes, 40);
+    const key = "static/silence-8s.wav";
+    const { error } = await s.upload(key, wav, { contentType: "audio/wav", upsert: true });
+    if (error) {
+      console.error("silence upload", error);
+      return null;
+    }
+    return s.getPublicUrl(key).data.publicUrl;
+  })().catch((e) => {
+    console.error("silence upload", e);
+    silence = null;
+    return null;
+  });
+  return silence;
+}

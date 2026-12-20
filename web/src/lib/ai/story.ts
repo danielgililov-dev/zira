@@ -1,5 +1,6 @@
 import "server-only";
 import type { Generation } from "../store";
+import { silenceUrl } from "../files";
 import { FAL_MODELS, check, firstUrl, submit, type Submitted } from "./fal";
 import { captionInput, type CAPTION_STYLES } from "../captions";
 import { clipSecondsFor, userScript, type ScriptLine } from "../story-script";
@@ -84,7 +85,10 @@ interface Shot {
   voice?: string; // the speaker's ElevenLabs preset, used only if their designed voice fails
   tts?: Submitted; // the line, read in the speaker's voice
   engine?: "designed" | "preset";
-  pad?: Submitted; // a line shorter than Kling's 2 s minimum, laid over the (silent) clip to lengthen it
+  audioSec?: number; // the designed line's file length
+  pad?: Submitted; // a designed line followed by silence to the clip's length (Kling needs 2 s or more)
+  padMix?: string;
+  norm?: Submitted; // ...as a levelled WAV, the audio file Kling accepts
   padded?: string;
   ttsTries?: number;
   audio?: string;
@@ -577,6 +581,20 @@ async function advanceVoices(st: StoryState) {
   );
 }
 
+/**
+ * The line laid over the clip without lip-sync (the fallback). compose keeps the clip's full length; merge-audio-video
+ * would cut it to the line's.
+ */
+function laidOver(s: Shot) {
+  const clipMs = Math.round(s.clipSec * 1000);
+  return submit(FAL_MODELS.compose, {
+    tracks: [
+      { id: "picture", type: "video", keyframes: [{ url: s.video, timestamp: 0, duration: clipMs }] },
+      { id: "line", type: "audio", keyframes: [{ url: s.padded ?? s.audio, timestamp: 0, duration: clipMs }] },
+    ],
+  });
+}
+
 /** The line's audio length from the TTS result: designed voices report the file's duration. */
 function audioSeconds(result: Record<string, unknown>): number | null {
   const a = result.audio as { duration?: number } | undefined;
@@ -622,6 +640,7 @@ async function advanceShot(s: Shot, aspect: string, lookKey: unknown, st: StoryS
     } else if (url && "result" in c) {
       s.audio = url;
       const len = s.engine === "designed" ? audioSeconds(c.result) : null;
+      if (len !== null) s.audioSec = len;
       // Designed voices have no word timings: the file ends just after the words.
       s.speech = Math.round((len !== null ? Math.max(0.5, len - 0.1) : speechEnd(c.result, s.line)) * 100) / 100;
     }
@@ -656,33 +675,69 @@ async function advanceShot(s: Shot, aspect: string, lookKey: unknown, st: StoryS
     return null;
   }
   if (!s.audio) return null;
-  // Kling LipSync needs at least 2 s of audio. A shorter designed line is laid over the silent clip first, which gives
-  // an audio track as long as the clip (the clip's own track is silent).
-  const short = s.engine === "designed" && (s.speech ?? 0) + 0.1 < 2.05;
-  if (short && !s.padded && !s.laid) {
-    if (!s.pad) {
-      s.pad = await submit(FAL_MODELS.muxAudio, { video_url: s.video, audio_url: s.audio, video_fill: "freeze" });
-      return null;
+  // Kling LipSync needs a real audio file of at least 2 s. A designed line is padded with silence to the clip's length
+  // (compose), then turned into a levelled WAV (loudnorm). If that can't be done, a line that is long enough goes to
+  // Kling as it is; a shorter one is laid over the clip without lip-sync.
+  if (s.engine === "designed" && !s.padded && !s.laid) {
+    const clipMs = Math.round(s.clipSec * 1000);
+    const lineMs = Math.min(clipMs, Math.ceil((s.audioSec ?? s.speech ?? 1) * 1000));
+    const fail = () => {
+      if ((s.audioSec ?? 0) >= 2.05) s.padded = s.audio;
+      else s.laid = true;
+    };
+    if (!s.pad && !s.padMix) {
+      const silent = await silenceUrl();
+      if (!silent) fail();
+      else {
+        s.pad = await submit(FAL_MODELS.compose, {
+          tracks: [
+            { id: "picture", type: "video", keyframes: [{ url: s.video, timestamp: 0, duration: clipMs }] },
+            {
+              id: "line",
+              type: "audio",
+              keyframes: [
+                { url: s.audio, timestamp: 0, duration: lineMs },
+                { url: silent, timestamp: lineMs, duration: Math.max(500, clipMs - lineMs) },
+              ],
+            },
+          ],
+        });
+        return null;
+      }
+    } else if (s.pad && !s.padMix) {
+      const pc = await check(s.pad);
+      if (!("failed" in pc) && !pc.done) return null;
+      const url = "result" in pc ? (pc.result.video_url as string | undefined) : undefined;
+      if (!url) fail();
+      else {
+        s.padMix = url;
+        s.norm = await submit(FAL_MODELS.loudness, { audio_url: url, integrated_loudness: -16, true_peak: -1.5 });
+        return null;
+      }
+    } else if (s.norm) {
+      const nc = await check(s.norm);
+      if (!("failed" in nc) && !nc.done) return null;
+      const url = "result" in nc ? firstUrl(nc.result, "audio") : null;
+      if (url) s.padded = url;
+      else fail();
     }
-    const pc = await check(s.pad);
-    if ("failed" in pc) {
-      s.laid = true; // can't lengthen it: lay the line over the clip without lip-sync
-    } else if (!pc.done) return null;
-    else s.padded = firstUrl(pc.result, "video") ?? undefined;
-    if (!s.padded) s.laid = true;
+    if (!s.padded && !s.laid) return null;
   }
   if (!s.lip) {
     s.lipTries = (s.lipTries ?? 0) + 1;
     s.lip = s.laid
-      ? await submit(FAL_MODELS.muxAudio, { video_url: s.video, audio_url: s.audio, video_fill: "freeze" })
+      ? await laidOver(s)
       : await submit(FAL_MODELS.lipsync, { video_url: s.video, audio_url: s.padded ?? s.audio });
     return null;
   }
   const c = await check(s.lip);
-  const url = "done" in c && c.done ? firstUrl(c.result, "video") : null;
+  const url = "done" in c && c.done ? (firstUrl(c.result, "video") ?? (c.result.video_url as string | undefined) ?? null) : null;
   if ("failed" in c || (c.done && !url)) {
     console.warn("story lip-sync failed", "failed" in c ? c.failed : "no video", "try", s.lipTries, "laid", s.laid);
-    if (s.laid && (s.lipTries ?? 0) >= 3) return `line: ${"failed" in c ? c.failed : "no video"}`;
+    if (s.laid && (s.lipTries ?? 0) >= 3) {
+      s.dropped = true; // leave the shot out rather than lose the whole video
+      return null;
+    }
     if ((s.lipTries ?? 0) >= 2) s.laid = true; // e.g. no clear face: lay the line over the clip instead
     s.lip = undefined;
   } else if (url) {
