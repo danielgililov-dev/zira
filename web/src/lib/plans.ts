@@ -74,6 +74,9 @@ export const COSTS = {
   shotClip: 0.2,
   // Background score: CassetteAI at $0.02 per minute, plus fal's ffmpeg tools to level and mix it (fractions of a cent).
   storyMusic: 0.05,
+  // Fixed voices, per spoken shot: Demucs separates the voice (GPU seconds) and ElevenLabs' voice changer swaps it
+  // (a few seconds of speech). fal doesn't list either price; this allows several times what they plausibly cost.
+  shotVoice: 0.04,
   storyPlan: 0.01, // fal any-llm (Gemini 2.5 Flash, standard rate): one short script, well under a cent
   captionsPerMin: 0.03, // fal auto-subtitle: $0.03 per minute (counted per started minute here); joining clips is free
   agentMessage: 0.04, // Claude Opus 5.5 ($4 in / $20 out per million tokens): worst case, max_tokens 1200 + capped history
@@ -110,7 +113,7 @@ export function storyScenes(seconds: number) {
 /** Every planned shot: a first frame and a 4 s clip with sound (the plan never spends more clip seconds than that). */
 export function storyCost(seconds: number) {
   return (
-    storyScenes(seconds) * (COSTS.sceneImage + COSTS.shotClip) * 1.05 +
+    storyScenes(seconds) * (COSTS.sceneImage + COSTS.shotClip + COSTS.shotVoice) * 1.05 +
     COSTS.storyMusic +
     COSTS.storyPlan +
     COSTS.captionsPerMin * Math.ceil(seconds / 60)

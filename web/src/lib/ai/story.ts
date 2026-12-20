@@ -14,6 +14,10 @@ import type { StepResult } from "./types";
  *   1. plan      a small LLM writes a screenplay: shots of 1.5-4 s, each a moment with an optional spoken line
  *   2. frames    every shot's first frame (Nano Banana 2 edit, the character as reference), all at once
  *   3. film      every frame becomes a clip with its own sound (Veo 3.1 Lite: dialogue with lip-sync, sound effects)
+ *   3b. voice    Veo picks a new voice for every clip, so each spoken shot's voice is separated from its sound effects
+ *                (Demucs) and changed to that character's one fixed ElevenLabs voice (speech-to-speech keeps the timing,
+ *                so the lips still match), then mixed back with the effects and levelled. If that fails, the shot keeps
+ *                Veo's voice.
  *   4. cut       spoken shots keep their whole clip; the silent ones are trimmed so the shots add up to exactly the
  *                chosen length (free trim)
  *   5. join      clips joined in order (free ffmpeg endpoint)
@@ -75,6 +79,9 @@ interface Shot {
   tries?: number;
   video?: string;
   dropped?: boolean; // couldn't be filmed: left out
+  voice?: string; // the speaker's fixed ElevenLabs voice
+  polish?: Polish; // the voice change in progress
+  voiced?: string; // the clip with the fixed voice (or Veo's, if changing it failed)
   len?: number; // seconds of the clip used
   trim?: Submitted;
   final?: string;
@@ -101,6 +108,52 @@ interface MusicState {
 const DIALOG_LUFS = -16;
 const MUSIC_LUFS = -30;
 const FINAL_LUFS = -14;
+
+interface Polish {
+  step: "stems" | "voice" | "mix" | "level" | "mux";
+  job: Submitted;
+  stems?: string[]; // effects and ambience, without the voice
+  vocals?: string;
+  voice?: string;
+  mix?: string;
+  level?: string;
+}
+
+/** ElevenLabs preset voices (the voice changer accepts these names), by kind. */
+const FEMALE_VOICES = ["Sarah", "Laura", "Jessica", "Lily", "Charlotte", "Alice", "Matilda", "Rachel", "Aria"];
+const MALE_VOICES = ["Roger", "Charlie", "Liam", "Will", "Eric", "Chris", "Brian", "Daniel", "Callum", "George", "Bill", "Adam"];
+const OLDER_MALE = ["George", "Bill"];
+const OTHER_VOICES = ["River", "Callum", "Alice"];
+const SHOT_LUFS = -18;
+
+/**
+ * One fixed voice per speaking character: the main character gets the voice the user chose; everyone else a voice of
+ * the kind their description suggests, never one already taken.
+ */
+export function assignVoices(voices: Record<string, string>, speakers: string[], mainName: string, mainVoice: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const taken = new Set([mainVoice]);
+  const counts = new Map<string, number>();
+  for (const sp of speakers) if (sp) counts.set(sp, (counts.get(sp) ?? 0) + 1);
+  const names = [...new Set([...Object.keys(voices), ...counts.keys()])];
+  const main =
+    names.find((n) => mainName && n.toLowerCase() === mainName.toLowerCase()) ??
+    names.find((n) => mainName && n.toLowerCase().includes(mainName.toLowerCase())) ??
+    [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (main) out[main] = mainVoice;
+  for (const n of names) {
+    if (out[n]) continue;
+    const d = `${voices[n] ?? ""} ${n}`.toLowerCase();
+    const female = /\b(woman|girl|female|lady|mother|mom|mum|grandma|granny|she|her|sister|aunt|queen|princess)\b/.test(d);
+    const male = /\b(man|boy|male|guy|father|dad|grandpa|he|his|brother|uncle|king|prince)\b/.test(d);
+    const old = /\b(old|elderly|grand\w*|senior|deep|gravelly)\b/.test(d);
+    const pool = female ? FEMALE_VOICES : male ? (old ? [...OLDER_MALE, ...MALE_VOICES] : MALE_VOICES) : OTHER_VOICES.concat(MALE_VOICES, FEMALE_VOICES);
+    const pick = pool.find((v) => !taken.has(v)) ?? pool[0];
+    out[n] = pick;
+    taken.add(pick);
+  }
+  return out;
+}
 
 interface StoryState {
   kind: "story";
@@ -393,7 +446,11 @@ export async function startStory(gen: Generation, ref: string): Promise<StepResu
 
 /** Advances one shot as far as its finished jobs allow. Returns an error message if the shot can't be made. */
 async function advanceShot(s: Shot, aspect: string, lookKey: unknown, st: StoryState): Promise<string | null> {
-  if (s.video || s.dropped) return null;
+  if (s.dropped || s.voiced) return null;
+  if (s.video) {
+    await advancePolish(s);
+    return null;
+  }
   if (s.img && !s.image) {
     const c = await check(s.img);
     if ("failed" in c) return `frame: ${c.failed}`;
@@ -415,9 +472,68 @@ async function advanceShot(s: Shot, aspect: string, lookKey: unknown, st: StoryS
       else s.dropped = true; // leave it out rather than lose the whole video
     } else if (url) {
       s.video = url;
+      await advancePolish(s);
     }
   }
   return null;
+}
+
+/**
+ * Gives a spoken shot its character's fixed voice: separate the voice from the effects, change it, mix it back, level
+ * it. Silent shots keep their sound as filmed. Any failure keeps Veo's own voice for that shot.
+ */
+async function advancePolish(s: Shot): Promise<void> {
+  const video = s.video!;
+  if (!s.line || !s.voice) {
+    s.voiced = video;
+    return;
+  }
+  try {
+    const p = s.polish;
+    if (!p) {
+      s.polish = { step: "stems", job: await submit(FAL_MODELS.stems, { audio_url: video, model: "htdemucs", stems: ["vocals", "drums", "bass", "other"], output_format: "wav" }) };
+      return;
+    }
+    const c = await check(p.job);
+    if ("failed" in c) throw new Error(`${p.step}: ${c.failed}`);
+    if (!c.done) return;
+    const r = c.result;
+    const ms = s.clipSec * 1000;
+    const url = (v: unknown) => (v && typeof v === "object" && typeof (v as { url?: unknown }).url === "string" ? (v as { url: string }).url : null);
+    if (p.step === "stems") {
+      p.vocals = url(r.vocals) ?? undefined;
+      p.stems = ["drums", "bass", "other"].map((k) => url(r[k])).filter((u): u is string => Boolean(u));
+      if (!p.vocals) throw new Error("stems: no vocals");
+      p.step = "voice";
+      p.job = await submit(FAL_MODELS.voiceChanger, { audio_url: p.vocals, voice: s.voice, model_id: "eleven_multilingual_sts_v2", output_format: "mp3_44100_128" });
+    } else if (p.step === "voice") {
+      p.voice = firstUrl(r, "audio") ?? undefined;
+      if (!p.voice) throw new Error("voice: no audio");
+      // compose plays only its audio tracks, mixed at equal level, so the voice and the effects go in as tracks.
+      const tracks = [p.voice, ...(p.stems ?? [])].map((u, i) => ({ id: `a${i}`, type: "audio", keyframes: [{ url: u, timestamp: 0, duration: ms }] }));
+      p.step = "mix";
+      p.job = await submit(FAL_MODELS.compose, { tracks: [{ id: "video", type: "video", keyframes: [{ url: video, timestamp: 0, duration: ms }] }, ...tracks] });
+    } else if (p.step === "mix") {
+      p.mix = typeof r.video_url === "string" ? r.video_url : (firstUrl(r, "video") ?? undefined);
+      if (!p.mix) throw new Error("mix: no video");
+      p.step = "level";
+      p.job = await submit(FAL_MODELS.loudness, { audio_url: p.mix, integrated_loudness: SHOT_LUFS, true_peak: -1 });
+    } else if (p.step === "level") {
+      p.level = firstUrl(r, "audio") ?? undefined;
+      if (!p.level) throw new Error("level: no audio");
+      p.step = "mux";
+      p.job = await submit(FAL_MODELS.muxAudio, { video_url: video, audio_url: p.level });
+    } else {
+      const out = firstUrl(r, "video");
+      if (!out) throw new Error("mux: no video");
+      s.voiced = out;
+      s.polish = undefined;
+    }
+  } catch (e) {
+    console.warn("story voice change failed; keeping Veo's voice", e instanceof Error ? e.message : e);
+    s.voiced = video;
+    s.polish = undefined;
+  }
 }
 
 /** Waits for one music job; throws if it failed, so the video goes on without music. */
@@ -513,6 +629,9 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
     st.cast = cut(parsed?.cast, 500) || undefined;
     st.voices = voicesOf(parsed);
     st.shots = fitPlan(planned, p.seconds, p.scenes);
+    const mainVoice = String(gen.params.voice ?? "") in VOICES ? String(gen.params.voice) : "Aria";
+    const fixed = assignVoices(st.voices, st.shots.map((s) => s.speaker), cut(gen.params.character, 40), mainVoice);
+    for (const s of st.shots) if (s.line) s.voice = fixed[s.speaker] ?? mainVoice;
     // The score is made while the shots film; it only has to be ready by the time they're joined.
     const musicPrompt = cut(parsed?.music, 300) || "light cinematic underscore, warm and playful";
     try {
@@ -546,9 +665,9 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
       console.error("story shot failed", gen.id, err);
       return { state: "failed", error: "One of the shots couldn't be made." };
     }
-    st.progress = `Shots filmed: ${st.shots.filter((s) => s.video).length} of ${st.shots.length}`;
-    if (st.shots.some((s) => !s.video && !s.dropped)) return running();
-    const kept = st.shots.filter((s) => s.video);
+    st.progress = `Shots ready: ${st.shots.filter((s) => s.voiced).length} of ${st.shots.length}`;
+    if (st.shots.some((s) => !s.voiced && !s.dropped)) return running();
+    const kept = st.shots.filter((s) => s.voiced);
     if (kept.length < Math.max(1, Math.ceil(st.shots.length * 0.6))) return { state: "failed", error: "Too many shots couldn't be filmed." };
     st.shots = kept;
     const lens = shotLengths(kept, p.seconds);
@@ -556,12 +675,12 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
       kept.map(async (s, i) => {
         s.len = lens[i];
         if (s.len >= s.clipSec - 0.05) {
-          s.final = s.video;
+          s.final = s.voiced;
           return;
         }
         // Silent shots start a beat in, past the still first frame; spoken ones from the start so the line is whole.
         const start = s.line ? 0 : Math.round(Math.min(0.5, s.clipSec - s.len) * 100) / 100;
-        s.trim = await submit(FAL_MODELS.trimVideo, { video_url: s.video, start_time: start, duration: s.len });
+        s.trim = await submit(FAL_MODELS.trimVideo, { video_url: s.voiced, start_time: start, duration: s.len });
       }),
     );
     st.stage = "cut";
@@ -576,7 +695,7 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
       const url = "done" in c && c.done ? firstUrl(c.result, "video") : null;
       if ("failed" in c || (c.done && !url)) {
         console.warn("story trim failed; using the whole clip", "failed" in c ? c.failed : "no video");
-        s.final = s.video;
+        s.final = s.voiced;
       } else if (url) s.final = url;
     }
     if (st.shots.some((s) => !s.final)) return running();
