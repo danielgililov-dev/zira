@@ -79,7 +79,7 @@ export const COSTS = {
   storyVoices: 0.06,
   // Background score: CassetteAI at $0.02 per minute, plus fal's ffmpeg tools to level and mix it (fractions of a cent).
   storyMusic: 0.05,
-  storyPlan: 0.01, // fal any-llm (Gemini 2.5 Flash, standard rate): one short script, well under a cent
+  storyPlan: 0.05, // fal any-llm with Claude Sonnet 4.5 ($3 in / $15 out per million tokens): one screenplay, ~2k tokens each way
   captionsPerMin: 0.03, // fal auto-subtitle: $0.03 per minute (counted per started minute here); joining clips is free
   agentMessage: 0.04, // Claude Opus 5.5 ($4 in / $20 out per million tokens): worst case, max_tokens 1200 + capped history
 } as const;

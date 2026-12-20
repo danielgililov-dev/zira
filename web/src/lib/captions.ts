@@ -70,10 +70,10 @@ export const CAPTION_STYLES = {
 export type CaptionStyleKey = keyof typeof CAPTION_STYLES | "none";
 export const CAPTION_KEYS = [...(Object.keys(CAPTION_STYLES) as (keyof typeof CAPTION_STYLES)[]), "none"] as const;
 
-/** The auto-subtitle input for a style. Wide (16:9) videos are 1280 px wide, so text is scaled up. */
+/** The auto-subtitle input for a style. Full videos are 720p, where the base sizes render small, so text is scaled up. */
 export function captionInput(key: keyof typeof CAPTION_STYLES, aspect: string) {
   const s: CaptionStyle = CAPTION_STYLES[key];
-  const scale = aspect === "16:9" ? 1.25 : 1;
+  const scale = aspect === "16:9" ? 1.6 : 1.5;
   return {
     font_name: s.font,
     font_weight: s.weight,

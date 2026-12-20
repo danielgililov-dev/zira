@@ -23,7 +23,7 @@ export const FAL_MODELS = {
   avatar: process.env.FAL_MODEL_AVATAR || "fal-ai/kling-video/ai-avatar/v2/standard",
   // Full video ("story")
   storyPlanner: "fal-ai/any-llm",
-  storyPlannerModel: process.env.FAL_STORY_LLM || "google/gemini-2.5-flash",
+  storyPlannerModel: process.env.FAL_STORY_LLM || "anthropic/claude-sonnet-4.5",
   sceneClip: process.env.FAL_MODEL_SCENE_CLIP || "fal-ai/minimax/hailuo-2.3-fast/standard/image-to-video",
   // Full video shots: Veo 3.1 Lite makes each clip with its own sound (dialogue with lip-sync, sound effects).
   shotClip: process.env.FAL_MODEL_SHOT_CLIP || "fal-ai/veo3.1/lite/image-to-video",

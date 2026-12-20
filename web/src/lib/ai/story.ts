@@ -203,7 +203,11 @@ interface StoryState {
 }
 
 const RULES = `- "visual": one sentence for the shot's first frame: who is in it and where, their expression and pose, the framing
-  (close-up, medium, wide, insert), setting and lighting. When someone speaks, their face is clearly visible.
+  (close-up, medium, wide, insert), setting and lighting. A shot with a line is ALWAYS a close-up or medium close-up
+  of the speaker: their face big in the frame, facing the camera at a slight angle, nobody else's face in front of
+  them (the lip-sync needs to see one clear face). Wide and crowd shots are always silent.
+- Make every shot look different from the one before: change the place, the framing or the angle. One continuous,
+  natural scene per shot: never floating heads, inset portraits, split screens or collages.
 - "action": one sentence: what moves and happens during the shot (gestures, reactions, movement). Big, readable acting.
 - "sound": the shot's sound effects and ambience, e.g. "door slams, rain on the window". Never music.
 - "camera": one of: ${CAMERA_MOVES}.
@@ -228,10 +232,13 @@ Turn the user's idea into exactly N shots in story order. Reply with JSON only, 
   a twist or payoff in the last shot. If the idea is vague, invent a specific, fun story. Keep it funny, sweet or
   exciting; dark only if the user asks for it.
 - Show it, never tell it: every shot is a moment happening, with characters acting and reacting. Mix close-ups of
-  whoever speaks, reaction close-ups, wide establishing shots, quick inserts of key objects and action shots.
-- "line": what the speaker says on screen in this shot: at most ${LINE_WORDS_MAX} words, natural and punchy, like a real
-  conversation between the characters. About two of every three shots have a line; the rest are silent reactions or
-  action, with "line" and "speaker" empty. Only someone in the shot speaks. If the user quoted words, use them exactly.
+  whoever speaks, reaction close-ups, a few wide establishing or action shots and quick inserts of key objects.
+- It's a conversation: the main character talks with at least one other character (a friend, a stranger, an animal,
+  even an object) who answers back, with jokes, surprises and reactions, like a real scene.
+- "line": what the speaker says on screen in this shot: 5 to ${LINE_WORDS_MAX} words, natural and punchy, like a real
+  conversation between the characters, each line moving the story on. About three of every four shots have a line; the
+  rest are silent reactions or action, with "line" and "speaker" empty. Only someone in the shot speaks. If the user
+  quoted words, use them exactly.
 - "speaker": the name of who says the line (a key in "voices"), "" when silent.
 ${RULES}`;
 
@@ -427,7 +434,12 @@ function framePrompt(s: Shot, aspect: string, lookKey: unknown, cast?: string) {
     `${look(lookKey).frame}. Keep the art style of the reference image, and whenever the main character is in the shot, ` +
     `they look exactly like the reference (same face, hairstyle, outfit and proportions). The shot: ${sentence(s.visual)}` +
     (cast ? ` Anyone or anything below that appears looks exactly as described: ${cast}` : "") +
-    (s.line ? ` ${s.speaker || "The speaker"}'s face is clearly visible, mouth closed.` : "") +
+    (s.line
+      ? ` Framing: medium close-up of ${s.speaker || "the speaker"}, head and shoulders filling most of the frame, face ` +
+        `large, sharp and lit, turned towards the camera at a slight angle, mouth closed; nobody else's face in front ` +
+        `of them, background softly out of focus.`
+      : "") +
+    ` One continuous, natural scene: no floating heads, inset portraits, split screen or collage.` +
     ` A moment from a film, caught mid-action, expressive faces. One ${aspect} frame. No captions, subtitles or watermark.` +
     (/"[^"]+"/.test(s.visual)
       ? " The only writing in the image is the quoted words, spelled exactly."
