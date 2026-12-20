@@ -70,9 +70,13 @@ export const COSTS = {
   // Full video ("story"), checked on fal's model pages 18 December 2026:
   sceneImage: 0.08, // Nano Banana 2 edit at 1K: one first frame per shot, with the character as reference
   // One 4 s clip per shot, 720p. Silent shots: Veo 3.1 Lite with sound effects, $0.05/s = $0.20. Spoken shots: Veo 3.1
-  // Lite without sound ($0.03/s = $0.12) + Kling LipSync to the line ($0.014/s, billed from 5 s = $0.07) + ElevenLabs
-  // reading the line (~$0.01) = $0.20. Failed requests aren't billed; trims and joins are fal's free ffmpeg tools.
+  // Lite without sound ($0.03/s = $0.12) + Kling LipSync to the line ($0.014/s, billed from 5 s = $0.07) + the line read in
+  // the character's designed voice (~$0.01) = $0.20. Failed requests aren't billed; trims and joins are fal's free ffmpeg tools.
   shotClip: 0.2,
+  // Voices: each speaking character's voice designed once (Qwen3-TTS voice design, $0.09 per 1,000 characters of a
+  // ~240-character sample, plus the speaker embedding at $0.0008/min), up to 6 characters, retried once: under $0.06.
+  // Each line is then read with it ($0.09 per 1,000 characters), which the per-shot allowance below already covers.
+  storyVoices: 0.06,
   // Background score: CassetteAI at $0.02 per minute, plus fal's ffmpeg tools to level and mix it (fractions of a cent).
   storyMusic: 0.05,
   storyPlan: 0.01, // fal any-llm (Gemini 2.5 Flash, standard rate): one short script, well under a cent
@@ -105,6 +109,7 @@ export const STORY_MIN = 15;
 export const STORY_MAX = 90;
 export const STORY_STEP = 5;
 export const STORY_PROMPT_MAX = 1500;
+export const STORY_VOICE_MAX = 200;
 export function storyScenes(seconds: number) {
   return Math.ceil(seconds / 3.5);
 }
@@ -113,6 +118,7 @@ export function storyCost(seconds: number) {
   return (
     storyScenes(seconds) * (COSTS.sceneImage + COSTS.shotClip) * 1.05 +
     COSTS.storyMusic +
+    COSTS.storyVoices +
     COSTS.storyPlan +
     COSTS.captionsPerMin * Math.ceil(seconds / 60)
   );

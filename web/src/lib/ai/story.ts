@@ -3,7 +3,6 @@ import type { Generation } from "../store";
 import { FAL_MODELS, check, firstUrl, submit, type Submitted } from "./fal";
 import { captionInput, type CAPTION_STYLES } from "../captions";
 import { clipSecondsFor, userScript, type ScriptLine } from "../story-script";
-import { VOICES } from "./prompts";
 import type { StepResult } from "./types";
 
 /**
@@ -13,8 +12,10 @@ import type { StepResult } from "./types";
  *
  *   1. plan      a small LLM writes a screenplay: shots of 1.5-4 s, each a moment with an optional spoken line
  *   2. frames    every shot's first frame (Nano Banana 2 edit, the character as reference), all at once
- *   3. voices    every spoken line read exactly, in its character's one fixed ElevenLabs voice (the main character's is
- *                the voice the user picks), at the same time as the frames
+ *   3. voices    every speaking character gets one voice, designed from a description (the user's, from the voice box or
+ *                the script, or else one the planner writes to fit the character) with Qwen3-TTS voice design, then
+ *                fixed as a speaker embedding so every line sounds like the same person. Each line is read exactly in
+ *                that voice. If designing a voice fails, that character gets the closest ElevenLabs preset instead.
  *   4. film      every frame becomes a clip (Veo 3.1 Lite). Silent shots get Veo's own sound effects; spoken shots are
  *                filmed without sound and then lip-synced to their line (Kling LipSync). Veo can't hold one voice
  *                across clips and ad-libs, so its voices aren't used. If the lip-sync fails, the line is laid over the
@@ -80,8 +81,11 @@ interface Shot {
   tries?: number;
   video?: string;
   dropped?: boolean; // couldn't be filmed: left out
-  voice?: string; // the speaker's fixed ElevenLabs voice
-  tts?: Submitted; // the line, read in that voice
+  voice?: string; // the speaker's ElevenLabs preset, used only if their designed voice fails
+  tts?: Submitted; // the line, read in the speaker's voice
+  engine?: "designed" | "preset";
+  pad?: Submitted; // a line shorter than Kling's 2 s minimum, laid over the (silent) clip to lengthen it
+  padded?: string;
   ttsTries?: number;
   audio?: string;
   speech?: number; // seconds until the line's last word ends
@@ -129,9 +133,19 @@ const AFTER_LINE_SEC = 0.45; // a beat after the last word before the cut
  * One fixed voice per speaking character: the main character gets the voice the user chose; everyone else a voice of
  * the kind their description suggests, never one already taken.
  */
+export function mainSpeaker(names: string[], speakers: string[], mainName: string): string | undefined {
+  const counts = new Map<string, number>();
+  for (const sp of speakers) if (sp) counts.set(sp, (counts.get(sp) ?? 0) + 1);
+  return (
+    names.find((n) => mainName && n.toLowerCase() === mainName.toLowerCase()) ??
+    names.find((n) => mainName && n.toLowerCase().includes(mainName.toLowerCase())) ??
+    [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+  );
+}
+
 export function assignVoices(voices: Record<string, string>, speakers: string[], mainName: string, mainVoice: string): Record<string, string> {
   const out: Record<string, string> = {};
-  const taken = new Set([mainVoice]);
+  const taken = new Set(mainVoice ? [mainVoice] : []);
   const counts = new Map<string, number>();
   for (const sp of speakers) if (sp) counts.set(sp, (counts.get(sp) ?? 0) + 1);
   const names = [...new Set([...Object.keys(voices), ...counts.keys()])];
@@ -139,7 +153,7 @@ export function assignVoices(voices: Record<string, string>, speakers: string[],
     names.find((n) => mainName && n.toLowerCase() === mainName.toLowerCase()) ??
     names.find((n) => mainName && n.toLowerCase().includes(mainName.toLowerCase())) ??
     [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-  if (main) out[main] = mainVoice;
+  if (main && mainVoice) out[main] = mainVoice;
   for (const n of names) {
     if (out[n]) continue;
     const d = `${voices[n] ?? ""} ${n}`.toLowerCase();
@@ -154,6 +168,18 @@ export function assignVoices(voices: Record<string, string>, speakers: string[],
   return out;
 }
 
+/** One speaking character's designed voice. */
+interface Designed {
+  desc: string;
+  sample: string; // what the voice design reads; the embedding is made from it
+  design?: Submitted;
+  designUrl?: string;
+  clone?: Submitted;
+  embedding?: string;
+  tries?: number;
+  failed?: boolean; // fall back to the ElevenLabs preset
+}
+
 interface StoryState {
   kind: "story";
   v: 2;
@@ -162,6 +188,7 @@ interface StoryState {
   plan?: Submitted;
   cast?: string;
   voices?: Record<string, string>;
+  designed?: Record<string, Designed>;
   shots: Shot[];
   join?: Submitted;
   joined?: string;
@@ -179,7 +206,11 @@ const RULES = `- "visual": one sentence for the shot's first frame: who is in it
 - "cast": one or two sentences pinning down every recurring side character, animal and key object exactly (species,
   age, colours, hair, clothing, materials), so they look the same in every shot. Not the main character (they come
   from a reference image). Empty if there are none.
-- "voices": a short voice description (age, gender, tone, accent) for every character who speaks.
+- "voices": for every character who speaks, how they sound: gender, age, pitch, pace, accent and personality, e.g.
+  "young woman, bright mid-pitched voice, quick and playful, American accent". If the user describes how someone
+  sounds, use their description, word for word. Otherwise invent one that fits the character. Animals and creatures
+  get a fitting human voice description (e.g. "squeaky, high-pitched, cheeky little voice").
+  Never name or imitate a real person's voice; describe the sound instead.
 - "music": one line describing the instrumental background score for the whole video: genre, instruments, tempo and
   mood matching the story (e.g. "playful pizzicato strings and light piano, bouncy, comedic"). No vocals.
 Never depict real, identifiable people, minors in any suggestive context, sexual content or graphic violence.`;
@@ -222,10 +253,11 @@ function cut(s: unknown, max: number) {
 function mainCharacter(params: Record<string, unknown>) {
   const name = cut(params.character, 40);
   const desc = cut(params.characterDesc, 400);
-  const voice = VOICES[params.voice as keyof typeof VOICES] ?? VOICES.Aria;
+  const voice = cut(params.voiceDesc, 200);
   return (
     `The main character${name ? ` is ${name}` : " is shown in a reference image; give them a name"}` +
-    `${desc ? `: ${desc}` : ""}. Their voice in "voices": ${voice.toLowerCase()} voice.`
+    `${desc ? `: ${desc}` : ""}.` +
+    (voice ? ` Their voice in "voices", word for word: ${voice}.` : ` Write their voice in "voices" to fit them.`)
   );
 }
 
@@ -458,9 +490,97 @@ export async function startStory(gen: Generation, ref: string): Promise<StepResu
 }
 
 /** Advances one shot as far as its finished jobs allow. Returns an error message if the shot can't be made. */
-function readLine(s: Shot) {
+function readLine(s: Shot, d: Designed | undefined) {
   s.ttsTries = (s.ttsTries ?? 0) + 1;
+  if (d?.embedding && s.engine !== "preset") {
+    s.engine = "designed";
+    return submit(FAL_MODELS.designedVoice, {
+      text: s.line,
+      speaker_voice_embedding_file_url: d.embedding,
+      reference_text: d.sample,
+      language: "Auto",
+    });
+  }
+  s.engine = "preset";
   return submit(FAL_MODELS.tts, { text: `${s.line} ${LINE_PAUSE}`, voice: s.voice, stability: 0.4, timestamps: true });
+}
+
+const SAMPLE_FILL = "Honestly, I did not see that coming. Give me a second, okay?";
+
+/** What a character's voice design reads: their own lines, so the voice suits them, padded to a useful length. */
+function voiceSample(lines: string[]) {
+  let t = lines.join(" ").replace(/\s+/g, " ").trim().slice(0, 240);
+  if (t.length < 80) t = `${t} ${SAMPLE_FILL}`.trim();
+  return t;
+}
+
+/** Starts designing a voice for every speaking character. */
+async function designVoices(st: StoryState, mainName: string, mainDesc: string, characterDesc: string) {
+  const speakers = [...new Set(st.shots.filter((s) => s.line && s.speaker).map((s) => s.speaker))].slice(0, 6);
+  const main = mainSpeaker(speakers, st.shots.map((s) => s.speaker), mainName);
+  st.designed = {};
+  await Promise.all(
+    speakers.map(async (name) => {
+      const desc =
+        (name === main && mainDesc) ||
+        st.voices?.[name] ||
+        (name === main && characterDesc ? `a natural voice that suits this character: ${characterDesc}` : "natural, warm, expressive voice");
+      const d: Designed = { desc, sample: voiceSample(st.shots.filter((s) => s.speaker === name).map((s) => s.line)) };
+      st.designed![name] = d;
+      try {
+        d.tries = 1;
+        d.design = await designOne(d);
+      } catch (e) {
+        console.warn("story voice design not started", name, e);
+        d.failed = true;
+      }
+    }),
+  );
+}
+
+function designOne(d: Designed) {
+  return submit(FAL_MODELS.voiceDesign, {
+    prompt: `${d.desc}. Clear, natural, expressive delivery, like a voice actor in an animated film. No background noise.`,
+    text: d.sample,
+    language: "Auto",
+  });
+}
+
+/** Moves every designed voice on: designed sample, then the fixed speaker embedding. A voice that fails twice falls back. */
+async function advanceVoices(st: StoryState) {
+  await Promise.all(
+    Object.entries(st.designed ?? {}).map(async ([name, d]) => {
+      if (d.failed || d.embedding) return;
+      const job = d.clone ?? d.design;
+      if (!job) return;
+      const c = await check(job);
+      if (!("failed" in c) && !c.done) return;
+      const result = "result" in c ? c.result : {};
+      const url = d.clone ? (result.speaker_embedding as { url?: string } | undefined)?.url : firstUrl(result, "audio");
+      if ("failed" in c || !url) {
+        console.warn("story voice failed", name, d.clone ? "clone" : "design", "failed" in c ? c.failed : "no output", "try", d.tries);
+        d.tries = (d.tries ?? 0) + 1;
+        if (d.tries > 2) {
+          d.failed = true;
+          return;
+        }
+        if (d.clone) d.clone = await submit(FAL_MODELS.voiceClone, { audio_url: d.designUrl, reference_text: d.sample });
+        else d.design = await designOne(d);
+        return;
+      }
+      if (d.clone) d.embedding = url;
+      else {
+        d.designUrl = url;
+        d.clone = await submit(FAL_MODELS.voiceClone, { audio_url: url, reference_text: d.sample });
+      }
+    }),
+  );
+}
+
+/** The line's audio length from the TTS result: designed voices report the file's duration. */
+function audioSeconds(result: Record<string, unknown>): number | null {
+  const a = result.audio as { duration?: number } | undefined;
+  return typeof a?.duration === "number" && a.duration > 0 ? a.duration : null;
 }
 
 /** When the last spoken word ends, from ElevenLabs' character timestamps (the pause after it is not speech). */
@@ -484,20 +604,26 @@ export function speechEnd(result: Record<string, unknown>, line: string): number
 /** Advances one shot as far as its finished jobs allow. Returns an error message if the shot can't be made. */
 async function advanceShot(s: Shot, aspect: string, lookKey: unknown, st: StoryState): Promise<string | null> {
   if (s.dropped || s.voiced) return null;
+  const d = s.speaker ? st.designed?.[s.speaker] : undefined;
+  // A line is read once its speaker's voice is ready (or has fallen back to a preset).
+  if (s.line && !s.tts && !s.audio && (!d || d.failed || d.embedding)) s.tts = await readLine(s, d);
   if (s.tts && !s.audio) {
     const c = await check(s.tts);
     const url = "done" in c && c.done ? firstUrl(c.result, "audio") : null;
     if ("failed" in c || (c.done && !url)) {
       console.warn("story line failed", "failed" in c ? c.failed : "no audio", "voice", s.voice);
-      if ((s.ttsTries ?? 0) >= 2) {
+      if (s.engine === "designed") {
+        if ((s.ttsTries ?? 0) >= 2) s.engine = "preset"; // the designed voice keeps failing: use the preset
+      } else if ((s.ttsTries ?? 0) >= 4 || (s.ttsTries ?? 0) >= 2 && !d?.embedding) {
         s.dropped = true; // leave the shot out rather than lose the whole video
         return null;
-      }
-      if ((s.ttsTries ?? 0) === 1 && s.voice !== "Aria") s.voice = "Aria"; // an unknown voice name: fall back
-      s.tts = await readLine(s);
+      } else if (s.voice !== "Aria") s.voice = "Aria"; // an unknown voice name: fall back
+      s.tts = await readLine(s, d);
     } else if (url && "result" in c) {
       s.audio = url;
-      s.speech = Math.round(speechEnd(c.result, s.line) * 100) / 100;
+      const len = s.engine === "designed" ? audioSeconds(c.result) : null;
+      // Designed voices have no word timings: the file ends just after the words.
+      s.speech = Math.round((len !== null ? Math.max(0.5, len - 0.1) : speechEnd(c.result, s.line)) * 100) / 100;
     }
   }
   if (s.img && !s.image) {
@@ -530,11 +656,26 @@ async function advanceShot(s: Shot, aspect: string, lookKey: unknown, st: StoryS
     return null;
   }
   if (!s.audio) return null;
+  // Kling LipSync needs at least 2 s of audio. A shorter designed line is laid over the silent clip first, which gives
+  // an audio track as long as the clip (the clip's own track is silent).
+  const short = s.engine === "designed" && (s.speech ?? 0) + 0.1 < 2.05;
+  if (short && !s.padded && !s.laid) {
+    if (!s.pad) {
+      s.pad = await submit(FAL_MODELS.muxAudio, { video_url: s.video, audio_url: s.audio, video_fill: "freeze" });
+      return null;
+    }
+    const pc = await check(s.pad);
+    if ("failed" in pc) {
+      s.laid = true; // can't lengthen it: lay the line over the clip without lip-sync
+    } else if (!pc.done) return null;
+    else s.padded = firstUrl(pc.result, "video") ?? undefined;
+    if (!s.padded) s.laid = true;
+  }
   if (!s.lip) {
     s.lipTries = (s.lipTries ?? 0) + 1;
     s.lip = s.laid
       ? await submit(FAL_MODELS.muxAudio, { video_url: s.video, audio_url: s.audio, video_fill: "freeze" })
-      : await submit(FAL_MODELS.lipsync, { video_url: s.video, audio_url: s.audio });
+      : await submit(FAL_MODELS.lipsync, { video_url: s.video, audio_url: s.padded ?? s.audio });
     return null;
   }
   const c = await check(s.lip);
@@ -643,9 +784,17 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
     st.cast = cut(parsed?.cast, 500) || undefined;
     st.voices = voicesOf(parsed);
     st.shots = fitPlan(planned, p.seconds, p.scenes);
-    const mainVoice = String(gen.params.voice ?? "") in VOICES ? String(gen.params.voice) : "Aria";
-    const fixed = assignVoices(st.voices, st.shots.map((s) => s.speaker), cut(gen.params.character, 40), mainVoice);
-    for (const s of st.shots) if (s.line) s.voice = fixed[s.speaker] ?? mainVoice;
+    const mainName = cut(gen.params.character, 40);
+    const mainDesc = cut(gen.params.voiceDesc, 200);
+    let mainOf = mainSpeaker(Object.keys(st.voices), st.shots.map((s) => s.speaker), mainName);
+    // A line with no speaker is the main character's.
+    mainOf ||= mainName || "Main";
+    for (const s of st.shots) if (s.line && !s.speaker) s.speaker = mainOf;
+    if (mainOf && mainDesc) st.voices[mainOf] = mainDesc;
+    // Presets are only the fallback if designing a character's voice fails.
+    const fixed = assignVoices(st.voices, st.shots.map((s) => s.speaker), mainName, "");
+    for (const s of st.shots) if (s.line) s.voice = fixed[s.speaker] ?? "Aria";
+    await designVoices(st, mainName, mainDesc, cut(gen.params.characterDesc, 200));
     // The score is made while the shots film; it only has to be ready by the time they're joined.
     const musicPrompt = cut(parsed?.music, 300) || "light cinematic underscore, warm and playful";
     try {
@@ -658,7 +807,6 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
     }
     await Promise.all(
       st.shots.map(async (s) => {
-        if (s.line) s.tts = await readLine(s);
         s.img = await submit(FAL_MODELS.imageWithRef, {
           prompt: framePrompt(s, p.aspect, raw.look, st.cast),
           image_urls: [st.ref],
@@ -674,6 +822,7 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
   }
 
   if (st.stage === "film") {
+    await advanceVoices(st);
     const errors = await Promise.all(st.shots.map((s) => advanceShot(s, p.aspect, raw.look, st)));
     const err = errors.find(Boolean);
     if (err) {

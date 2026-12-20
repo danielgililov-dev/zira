@@ -4,7 +4,7 @@ import { getProvider } from "./ai";
 import { ASPECTS, CHARACTER_BASES, CHARACTER_STYLES, VOICES } from "./ai/prompts";
 import { persistOutput } from "./files";
 import {
-  CHARS_PER_SEC, CHARACTER_CREDITS, IMAGE_CREDITS, PROMPT_MAX, STORY_MAX, STORY_MIN, STORY_PROMPT_MAX, STORY_STEP,
+  CHARS_PER_SEC, CHARACTER_CREDITS, IMAGE_CREDITS, PROMPT_MAX, STORY_MAX, STORY_MIN, STORY_PROMPT_MAX, STORY_STEP, STORY_VOICE_MAX,
   TALK_SECONDS, VIDEO_QUALITIES, VIDEO_SECONDS, storyCredits, storyScenes, talkingCredits, videoCredits, type ToolKey,
 } from "./plans";
 import { CAPTION_KEYS } from "./captions";
@@ -49,7 +49,7 @@ export function checkRequest(body: GenRequest): Checked {
   const uploadUrl = typeof p.uploadUrl === "string" && isOwnFileUrl(p.uploadUrl) ? p.uploadUrl : null;
 
   if (!prompt) throw new GenError(tool === "talking" ? "Write what your character should say." : "Describe what you want to make.");
-  const blocked = checkPrompt(`${prompt} ${body.name ?? ""}`);
+  const blocked = checkPrompt(`${prompt} ${body.name ?? ""} ${typeof p.voiceDesc === "string" ? p.voiceDesc : ""}`);
   if (blocked) throw new GenError(blocked, 400, "blocked");
 
   switch (tool) {
@@ -81,7 +81,8 @@ export function checkRequest(body: GenRequest): Checked {
     case "story": {
       const raw = Math.round(Number(p.seconds) / STORY_STEP) * STORY_STEP;
       const seconds = Number.isFinite(raw) ? Math.min(STORY_MAX, Math.max(STORY_MIN, raw)) : 30;
-      const voice = pick(p.voice, Object.keys(VOICES) as (keyof typeof VOICES)[], "Aria");
+      // How the main character sounds, in the user's words; empty lets the planner choose a voice that fits them.
+      const voiceDesc = String(p.voiceDesc ?? "").replace(/\s+/g, " ").trim().slice(0, STORY_VOICE_MAX);
       const aspect = pick(p.aspect, ["9:16", "16:9"] as const, "9:16");
       const captionKey = pick(p.captionStyle, CAPTION_KEYS, p.captions === false ? "none" : "pop");
       const captions = captionKey !== "none";
@@ -100,7 +101,7 @@ export function checkRequest(body: GenRequest): Checked {
         throw new GenError(`Your lines take longer to say than ${seconds} seconds. Pick a longer video or shorten them.`);
       }
       return {
-        tool, prompt, name: null, params: { seconds, scenes: storyScenes(seconds), voice, aspect, captions, captionStyle, refId, uploadUrl },
+        tool, prompt, name: null, params: { seconds, scenes: storyScenes(seconds), voiceDesc, aspect, captions, captionStyle, refId, uploadUrl },
         credits: storyCredits(seconds), refId, uploadUrl,
       };
     }

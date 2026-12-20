@@ -32,6 +32,10 @@ export const FAL_MODELS = {
   loudness: "fal-ai/ffmpeg-api/loudnorm",
   compose: "fal-ai/ffmpeg-api/compose",
   // Full video lines: Kling LipSync re-animates a silent Veo shot's mouth to the line read in the character's voice.
+  // Full video voices: a voice designed from a description, fixed as a speaker embedding, then every line read with it.
+  voiceDesign: process.env.FAL_MODEL_VOICE_DESIGN || "fal-ai/qwen-3-tts/voice-design/1.7b",
+  voiceClone: process.env.FAL_MODEL_VOICE_CLONE || "fal-ai/qwen-3-tts/clone-voice/1.7b",
+  designedVoice: process.env.FAL_MODEL_DESIGNED_VOICE || "fal-ai/qwen-3-tts/text-to-speech/1.7b",
   lipsync: process.env.FAL_MODEL_LIPSYNC || "fal-ai/kling-video/lipsync/audio-to-video",
   muxAudio: "fal-ai/ffmpeg-api/merge-audio-video",
   joinVideos: "fal-ai/ffmpeg-api/merge-videos",

@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { VOICES, type Voice } from "@/lib/ai/prompts";
-import { STORY_MAX, STORY_MIN, STORY_PROMPT_MAX, STORY_STEP, storyCredits, storyScenes } from "@/lib/plans";
+import { STORY_MAX, STORY_MIN, STORY_PROMPT_MAX, STORY_STEP, STORY_VOICE_MAX, storyCredits, storyScenes } from "@/lib/plans";
 import type { CaptionStyleKey } from "@/lib/captions";
 import { IconFilm } from "../Icons";
 import { CaptionPicker } from "./CaptionPicker";
@@ -54,7 +53,7 @@ const PRESETS = [
 
 export function StoryTool({ initialRef }: { initialRef?: string }) {
   const [idea, setIdea] = useState("");
-  const [voice, setVoice] = useState<Voice>("Aria");
+  const [voiceDesc, setVoiceDesc] = useState("");
   const [seconds, setSeconds] = useState(30);
   const [aspect, setAspect] = useState<"9:16" | "16:9">("9:16");
   const [captionStyle, setCaptionStyle] = useState<CaptionStyleKey>("pop");
@@ -108,19 +107,20 @@ export function StoryTool({ initialRef }: { initialRef?: string }) {
           onChange={setAspect}
         />
       </Panel>
-      <Panel title="Your character's voice">
-        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
-          {(Object.keys(VOICES) as Voice[]).map((v) => (
-            <button
-              key={v}
-              onClick={() => setVoice(v)}
-              className={`rounded-2xl border px-4 py-3 text-left transition ${voice === v ? "border-brand bg-brand/10" : "border-line bg-[#1f1f26] hover:border-white/20"}`}
-            >
-              <div className="font-semibold">{v}</div>
-              <div className="text-xs text-muted">{VOICES[v]}</div>
-            </button>
-          ))}
-        </div>
+      <Panel title="Your character's voice" aside="Optional">
+        <input
+          value={voiceDesc}
+          onChange={(e) => setVoiceDesc(e.target.value.slice(0, STORY_VOICE_MAX))}
+          placeholder="e.g. young woman, bright and playful, a little sarcastic, British accent"
+          maxLength={STORY_VOICE_MAX}
+          className="w-full rounded-2xl border border-line bg-[#1f1f26] px-4 py-3 text-sm outline-none transition placeholder:text-muted focus:border-brand"
+          aria-label="Describe your character's voice"
+        />
+        <p className="mt-2 text-sm text-muted">
+          Describe how they sound, or leave it empty and we&apos;ll pick a voice that fits them. For other characters, describe
+          their voice in your prompt (e.g. &ldquo;a grumpy old parrot with a raspy voice&rdquo;). Each character keeps one voice
+          for the whole video.
+        </p>
       </Panel>
       <Panel title="Captions" aside="Included in the price">
         <CaptionPicker value={captionStyle} onChange={setCaptionStyle} />
@@ -132,7 +132,7 @@ export function StoryTool({ initialRef }: { initialRef?: string }) {
         disabled={!idea.trim() || (!ref.refId && !ref.uploadUrl)}
         label="Create full video"
         onClick={() =>
-          run({ tool: "story", prompt: idea, params: { seconds, voice, aspect, captionStyle, refId: ref.refId ?? null, uploadUrl: ref.uploadUrl ?? null } })
+          run({ tool: "story", prompt: idea, params: { seconds, voiceDesc, aspect, captionStyle, refId: ref.refId ?? null, uploadUrl: ref.uploadUrl ?? null } })
         }
       />
     </div>
