@@ -69,14 +69,12 @@ export const COSTS = {
   ttsPerSec: 0.002, // ElevenLabs Multilingual v2 on fal: $0.10 per 1,000 characters; at ≤12 chars/s that is ≤ $0.0012/s
   // Full video ("story"), checked on fal's model pages 18 December 2026:
   sceneImage: 0.08, // Nano Banana 2 edit at 1K: one first frame per shot, with the character as reference
-  // Veo 3.1 Lite image-to-video, 720p with sound (dialogue, lip-sync, effects): $0.05/s, one 4 s clip per shot. A shot
-  // that fails is filmed again once (failed requests aren't billed); trims and joins are fal's free ffmpeg tools.
+  // One 4 s clip per shot, 720p. Silent shots: Veo 3.1 Lite with sound effects, $0.05/s = $0.20. Spoken shots: Veo 3.1
+  // Lite without sound ($0.03/s = $0.12) + Kling LipSync to the line ($0.014/s, billed from 5 s = $0.07) + ElevenLabs
+  // reading the line (~$0.01) = $0.20. Failed requests aren't billed; trims and joins are fal's free ffmpeg tools.
   shotClip: 0.2,
   // Background score: CassetteAI at $0.02 per minute, plus fal's ffmpeg tools to level and mix it (fractions of a cent).
   storyMusic: 0.05,
-  // Fixed voices, per spoken shot: Demucs separates the voice (GPU seconds) and ElevenLabs' voice changer swaps it
-  // (a few seconds of speech). fal doesn't list either price; this allows several times what they plausibly cost.
-  shotVoice: 0.04,
   storyPlan: 0.01, // fal any-llm (Gemini 2.5 Flash, standard rate): one short script, well under a cent
   captionsPerMin: 0.03, // fal auto-subtitle: $0.03 per minute (counted per started minute here); joining clips is free
   agentMessage: 0.04, // Claude Opus 5.5 ($4 in / $20 out per million tokens): worst case, max_tokens 1200 + capped history
@@ -113,7 +111,7 @@ export function storyScenes(seconds: number) {
 /** Every planned shot: a first frame and a 4 s clip with sound (the plan never spends more clip seconds than that). */
 export function storyCost(seconds: number) {
   return (
-    storyScenes(seconds) * (COSTS.sceneImage + COSTS.shotClip + COSTS.shotVoice) * 1.05 +
+    storyScenes(seconds) * (COSTS.sceneImage + COSTS.shotClip) * 1.05 +
     COSTS.storyMusic +
     COSTS.storyPlan +
     COSTS.captionsPerMin * Math.ceil(seconds / 60)

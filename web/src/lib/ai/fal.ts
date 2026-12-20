@@ -31,10 +31,8 @@ export const FAL_MODELS = {
   music: process.env.FAL_MODEL_MUSIC || "cassetteai/music-generator", // $0.02 per minute of music
   loudness: "fal-ai/ffmpeg-api/loudnorm",
   compose: "fal-ai/ffmpeg-api/compose",
-  // Fixed voices: Veo voices each clip afresh, so spoken shots get their voice separated (Demucs) and changed to one
-  // ElevenLabs voice per character (speech-to-speech keeps the timing, so the lips still match).
-  stems: "fal-ai/demucs",
-  voiceChanger: "fal-ai/elevenlabs/voice-changer",
+  // Full video lines: Kling LipSync re-animates a silent Veo shot's mouth to the line read in the character's voice.
+  lipsync: process.env.FAL_MODEL_LIPSYNC || "fal-ai/kling-video/lipsync/audio-to-video",
   muxAudio: "fal-ai/ffmpeg-api/merge-audio-video",
   joinVideos: "fal-ai/ffmpeg-api/merge-videos",
   captions: "fal-ai/workflow-utilities/auto-subtitle",

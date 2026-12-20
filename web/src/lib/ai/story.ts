@@ -13,18 +13,19 @@ import type { StepResult } from "./types";
  *
  *   1. plan      a small LLM writes a screenplay: shots of 1.5-4 s, each a moment with an optional spoken line
  *   2. frames    every shot's first frame (Nano Banana 2 edit, the character as reference), all at once
- *   3. film      every frame becomes a clip with its own sound (Veo 3.1 Lite: dialogue with lip-sync, sound effects)
- *   3b. voice    Veo picks a new voice for every clip, so each spoken shot's voice is separated from its sound effects
- *                (Demucs) and changed to that character's one fixed ElevenLabs voice (speech-to-speech keeps the timing,
- *                so the lips still match), then mixed back with the effects and levelled. If that fails, the shot keeps
- *                Veo's voice.
- *   4. cut       spoken shots keep their whole clip; the silent ones are trimmed so the shots add up to exactly the
- *                chosen length (free trim)
- *   5. join      clips joined in order (free ffmpeg endpoint)
- *   6. music     a background score (CassetteAI, made while the shots film) turned down to sit under the dialogue,
+ *   3. voices    every spoken line read exactly, in its character's one fixed ElevenLabs voice (the main character's is
+ *                the voice the user picks), at the same time as the frames
+ *   4. film      every frame becomes a clip (Veo 3.1 Lite). Silent shots get Veo's own sound effects; spoken shots are
+ *                filmed without sound and then lip-synced to their line (Kling LipSync). Veo can't hold one voice
+ *                across clips and ad-libs, so its voices aren't used. If the lip-sync fails, the line is laid over the
+ *                clip as it is.
+ *   5. cut       spoken shots end just after their line; silent shots share the rest, so the shots add up to exactly
+ *                the chosen length (free trim)
+ *   6. join      clips joined in order (free ffmpeg endpoint)
+ *   7. music     a background score (CassetteAI, made while the shots film) turned down to sit under the dialogue,
  *                mixed in and the whole soundtrack brought to social-media loudness (free ffmpeg endpoints). If any
  *                of it fails, the video goes on without music.
- *   7. captions  word-by-word captions burned in (auto-subtitle)
+ *   8. captions  word-by-word captions burned in (auto-subtitle)
  *
  * Every step is a fal queue job; each browser poll advances whatever is ready, so no request waits on a model.
  */
@@ -80,8 +81,14 @@ interface Shot {
   video?: string;
   dropped?: boolean; // couldn't be filmed: left out
   voice?: string; // the speaker's fixed ElevenLabs voice
-  polish?: Polish; // the voice change in progress
-  voiced?: string; // the clip with the fixed voice (or Veo's, if changing it failed)
+  tts?: Submitted; // the line, read in that voice
+  ttsTries?: number;
+  audio?: string;
+  speech?: number; // seconds until the line's last word ends
+  lip?: Submitted; // the clip lip-synced to the line (or, if that failed, the line laid over the clip)
+  lipTries?: number;
+  laid?: boolean; // the line was laid over the clip without lip-sync
+  voiced?: string; // the finished clip with its sound
   len?: number; // seconds of the clip used
   trim?: Submitted;
   final?: string;
@@ -109,22 +116,14 @@ const DIALOG_LUFS = -16;
 const MUSIC_LUFS = -30;
 const FINAL_LUFS = -14;
 
-interface Polish {
-  step: "stems" | "voice" | "mix" | "level" | "mux";
-  job: Submitted;
-  stems?: string[]; // effects and ambience, without the voice
-  vocals?: string;
-  voice?: string;
-  mix?: string;
-  level?: string;
-}
-
 /** ElevenLabs preset voices (the voice changer accepts these names), by kind. */
 const FEMALE_VOICES = ["Sarah", "Laura", "Jessica", "Lily", "Charlotte", "Alice", "Matilda", "Rachel", "Aria"];
 const MALE_VOICES = ["Roger", "Charlie", "Liam", "Will", "Eric", "Chris", "Brian", "Daniel", "Callum", "George", "Bill", "Adam"];
 const OLDER_MALE = ["George", "Bill"];
 const OTHER_VOICES = ["River", "Callum", "Alice"];
-const SHOT_LUFS = -18;
+/** A line's audio is padded with a pause so it meets Kling LipSync's 2 s minimum; the shot is cut after the words. */
+const LINE_PAUSE = '<break time="1.5s" />';
+const AFTER_LINE_SEC = 0.45; // a beat after the last word before the cut
 
 /**
  * One fixed voice per speaking character: the main character gets the voice the user chose; everyone else a voice of
@@ -348,33 +347,43 @@ export function fitPlan(shots: Shot[], seconds: number, plannedShots: number): S
 const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 
 /**
- * Once every shot is filmed: how much of each clip to use so the shots add up to exactly `seconds`. Spoken shots keep
- * their whole clip (the line runs through it); silent shots share the rest, 1.5-4 s each. If the silent ones can't
- * absorb it all, spoken shots give up a little of their clip's tail (at most 0.8 s, usually the pause after the line).
+ * Once every shot is filmed: how much of each clip to use so the shots add up to exactly `seconds`. Spoken shots end a
+ * beat after their last word; silent shots share the rest (1.5-4 s each). If that isn't enough, spoken shots run on
+ * (reacting) up to their clip's end; if it's too much, silent shots shrink to 1.5 s, then spoken shots to just after
+ * their words.
  */
-export function shotLengths(shots: { line: string; clipSec: number }[], seconds: number): number[] {
-  const len = shots.map((s) => s.clipSec as number);
-  const silent = shots.map((s, i) => (s.line ? -1 : i)).filter((i) => i >= 0);
-  const spoken = len.reduce((n, l, i) => n + (shots[i].line ? l : 0), 0);
-  let rest = seconds - spoken;
-  let open = [...silent];
-  for (let round = 0; round < 8 && open.length; round++) {
-    const each = rest / open.length;
-    const clamped = open.filter((i) => each < SHOT_MIN_SEC || each > Math.min(SILENT_MAX_SEC, shots[i].clipSec));
-    if (!clamped.length) {
-      for (const i of open) len[i] = each;
-      break;
+export function shotLengths(shots: { line: string; clipSec: number; speech?: number }[], seconds: number): number[] {
+  const max = shots.map((s) => (s.line ? s.clipSec : Math.min(SILENT_MAX_SEC, s.clipSec)));
+  const min = shots.map((s, i) => (s.line ? Math.min(max[i], Math.max(SHOT_MIN_SEC, (s.speech ?? s.clipSec - 0.5) + 0.15)) : Math.min(SHOT_MIN_SEC, max[i])));
+  const len = shots.map((s, i) => (s.line ? Math.min(max[i], Math.max(min[i], (s.speech ?? s.clipSec) + AFTER_LINE_SEC)) : min[i]));
+  const total = () => len.reduce((a, b) => a + b, 0);
+  // Fill: silent shots first, then spoken ones.
+  for (const group of [shots.map((s, i) => (s.line ? -1 : i)), shots.map((s, i) => (s.line ? i : -1))]) {
+    let open = group.filter((i) => i >= 0 && len[i] < max[i]);
+    for (let round = 0; round < 10 && open.length && seconds - total() > 0.005; round++) {
+      const each = (seconds - total()) / open.length;
+      for (const i of open) len[i] = Math.min(max[i], len[i] + each);
+      open = open.filter((i) => len[i] < max[i] - 0.001);
     }
-    for (const i of clamped) {
-      len[i] = each < SHOT_MIN_SEC ? SHOT_MIN_SEC : Math.min(SILENT_MAX_SEC, shots[i].clipSec);
-      rest -= len[i];
-    }
-    open = open.filter((i) => !clamped.includes(i));
   }
-  const excess = len.reduce((a, b) => a + b, 0) - seconds;
-  const talk = shots.map((s, i) => (s.line ? i : -1)).filter((i) => i >= 0);
-  if (excess > 0.02 && talk.length) for (const i of talk) len[i] -= Math.min(0.8, excess / talk.length);
-  return len.map((l) => Math.round(l * 100) / 100);
+  // Trim: spoken shots back towards just after their words, then everything towards its minimum.
+  for (const floor of [len.map((l, i) => (shots[i].line ? Math.max(min[i], Math.min(l, (shots[i].speech ?? l) + AFTER_LINE_SEC)) : l)), min]) {
+    let open = len.map((_, i) => i).filter((i) => len[i] > floor[i]);
+    for (let round = 0; round < 10 && open.length && total() - seconds > 0.005; round++) {
+      const each = (total() - seconds) / open.length;
+      for (const i of open) len[i] = Math.max(floor[i], len[i] - each);
+      open = open.filter((i) => len[i] > floor[i] + 0.001);
+    }
+  }
+  const out = len.map((l) => Math.round(l * 100) / 100);
+  // Put the rounding left over on the shot with the most room for it, so the total is exact.
+  const rest = Math.round((seconds - out.reduce((x, y) => x + y, 0)) * 100) / 100;
+  if (rest) {
+    const room = out.map((l, i) => (rest > 0 ? max[i] - l : l - min[i]));
+    const i = room.indexOf(Math.max(...room));
+    if (room[i] >= Math.abs(rest)) out[i] = Math.round((out[i] + rest) * 100) / 100;
+  }
+  return out;
 }
 
 function framePrompt(s: Shot, aspect: string, lookKey: unknown, cast?: string) {
@@ -394,8 +403,11 @@ export function clipPrompt(s: Shot, lookKey: unknown, voices: Record<string, str
   const voice = s.speaker ? voices?.[s.speaker] : undefined;
   return (
     `${s.camera ? `Camera: ${s.camera}. ` : ""}${sentence(s.action || s.visual)} ` +
-    (s.line ? `${s.speaker || "The character in focus"}${voice ? ` (${voice})` : ""} says, lips in sync: "${s.line}" ` : "No one speaks. ") +
-    `Sound: ${s.sound || "natural ambient sound of the scene"}. No background music, no narrator. ` +
+    (s.line
+      ? `${s.speaker || "The character in focus"}${voice ? ` (${voice})` : ""} faces the camera or the person they talk to, ` +
+        `face clearly visible, and says right away: "${s.line}", then reacts with their mouth closed. `
+      : `No one speaks. Sound: ${s.sound || "natural ambient sound of the scene"}. `) +
+    `No background music, no narrator. ` +
     `${look(lookKey).motion}, cinematic.`
   );
 }
@@ -407,7 +419,8 @@ function film(s: Shot, aspect: string, lookKey: unknown, voices: Record<string, 
     aspect_ratio: aspect,
     duration: `${s.clipSec}s`,
     resolution: "720p",
-    generate_audio: true,
+    // Spoken shots get their sound from the line (lip-synced), so they're filmed silent ($0.03/s instead of $0.05/s).
+    generate_audio: !s.line,
     auto_fix: true,
     negative_prompt: "background music, narrator voice-over, subtitles, captions, text, watermark",
   });
@@ -445,95 +458,96 @@ export async function startStory(gen: Generation, ref: string): Promise<StepResu
 }
 
 /** Advances one shot as far as its finished jobs allow. Returns an error message if the shot can't be made. */
+function readLine(s: Shot) {
+  s.ttsTries = (s.ttsTries ?? 0) + 1;
+  return submit(FAL_MODELS.tts, { text: `${s.line} ${LINE_PAUSE}`, voice: s.voice, stability: 0.4, timestamps: true });
+}
+
+/** When the last spoken word ends, from ElevenLabs' character timestamps (the pause after it is not speech). */
+export function speechEnd(result: Record<string, unknown>, line: string): number {
+  let end = 0;
+  const walk = (v: unknown) => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (!v || typeof v !== "object") return;
+    const o = v as Record<string, unknown>;
+    const chars = o.characters, ends = o.character_end_times_seconds;
+    if (Array.isArray(chars) && Array.isArray(ends)) {
+      chars.forEach((c, i) => {
+        if (typeof c === "string" && /[\p{L}\p{N}]/u.test(c) && typeof ends[i] === "number" && ends[i] < 60) end = Math.max(end, ends[i] as number);
+      });
+    } else Object.values(o).forEach(walk);
+  };
+  walk(result.timestamps ?? result);
+  return end > 0 ? end : Math.max(0.8, line.split(/\s+/).length / 2.8);
+}
+
+/** Advances one shot as far as its finished jobs allow. Returns an error message if the shot can't be made. */
 async function advanceShot(s: Shot, aspect: string, lookKey: unknown, st: StoryState): Promise<string | null> {
   if (s.dropped || s.voiced) return null;
-  if (s.video) {
-    await advancePolish(s);
-    return null;
+  if (s.tts && !s.audio) {
+    const c = await check(s.tts);
+    const url = "done" in c && c.done ? firstUrl(c.result, "audio") : null;
+    if ("failed" in c || (c.done && !url)) {
+      console.warn("story line failed", "failed" in c ? c.failed : "no audio", "voice", s.voice);
+      if ((s.ttsTries ?? 0) >= 2) {
+        s.dropped = true; // leave the shot out rather than lose the whole video
+        return null;
+      }
+      if ((s.ttsTries ?? 0) === 1 && s.voice !== "Aria") s.voice = "Aria"; // an unknown voice name: fall back
+      s.tts = await readLine(s);
+    } else if (url && "result" in c) {
+      s.audio = url;
+      s.speech = Math.round(speechEnd(c.result, s.line) * 100) / 100;
+    }
   }
   if (s.img && !s.image) {
     const c = await check(s.img);
     if ("failed" in c) return `frame: ${c.failed}`;
-    if (!c.done) return null;
-    s.image = firstUrl(c.result, "images") ?? undefined;
-    if (!s.image) return "frame: no image";
+    if (c.done) {
+      s.image = firstUrl(c.result, "images") ?? undefined;
+      if (!s.image) return "frame: no image";
+    }
   }
-  if (s.image && !s.clip) {
+  if (s.image && !s.clip && !s.video) {
     s.tries = (s.tries ?? 0) + 1;
     s.clip = await film(s, aspect, lookKey, st.voices);
     return null;
   }
-  if (s.clip) {
+  if (s.clip && !s.video) {
     const c = await check(s.clip);
     const url = "done" in c && c.done ? firstUrl(c.result, "video") : null;
     if ("failed" in c || (c.done && !url)) {
       console.warn("story shot failed", "failed" in c ? c.failed : "no video", "try", s.tries);
       if ((s.tries ?? 0) < 2) s.clip = undefined; // film it again once
       else s.dropped = true; // leave it out rather than lose the whole video
-    } else if (url) {
-      s.video = url;
-      await advancePolish(s);
+      return null;
     }
+    if (url) s.video = url;
+  }
+  if (!s.video) return null;
+  if (!s.line) {
+    s.voiced = s.video; // silent shots keep Veo's own sound effects
+    return null;
+  }
+  if (!s.audio) return null;
+  if (!s.lip) {
+    s.lipTries = (s.lipTries ?? 0) + 1;
+    s.lip = s.laid
+      ? await submit(FAL_MODELS.muxAudio, { video_url: s.video, audio_url: s.audio, video_fill: "freeze" })
+      : await submit(FAL_MODELS.lipsync, { video_url: s.video, audio_url: s.audio });
+    return null;
+  }
+  const c = await check(s.lip);
+  const url = "done" in c && c.done ? firstUrl(c.result, "video") : null;
+  if ("failed" in c || (c.done && !url)) {
+    console.warn("story lip-sync failed", "failed" in c ? c.failed : "no video", "try", s.lipTries, "laid", s.laid);
+    if (s.laid && (s.lipTries ?? 0) >= 3) return `line: ${"failed" in c ? c.failed : "no video"}`;
+    if ((s.lipTries ?? 0) >= 2) s.laid = true; // e.g. no clear face: lay the line over the clip instead
+    s.lip = undefined;
+  } else if (url) {
+    s.voiced = url;
   }
   return null;
-}
-
-/**
- * Gives a spoken shot its character's fixed voice: separate the voice from the effects, change it, mix it back, level
- * it. Silent shots keep their sound as filmed. Any failure keeps Veo's own voice for that shot.
- */
-async function advancePolish(s: Shot): Promise<void> {
-  const video = s.video!;
-  if (!s.line || !s.voice) {
-    s.voiced = video;
-    return;
-  }
-  try {
-    const p = s.polish;
-    if (!p) {
-      s.polish = { step: "stems", job: await submit(FAL_MODELS.stems, { audio_url: video, model: "htdemucs", stems: ["vocals", "drums", "bass", "other"], output_format: "wav" }) };
-      return;
-    }
-    const c = await check(p.job);
-    if ("failed" in c) throw new Error(`${p.step}: ${c.failed}`);
-    if (!c.done) return;
-    const r = c.result;
-    const ms = s.clipSec * 1000;
-    const url = (v: unknown) => (v && typeof v === "object" && typeof (v as { url?: unknown }).url === "string" ? (v as { url: string }).url : null);
-    if (p.step === "stems") {
-      p.vocals = url(r.vocals) ?? undefined;
-      p.stems = ["drums", "bass", "other"].map((k) => url(r[k])).filter((u): u is string => Boolean(u));
-      if (!p.vocals) throw new Error("stems: no vocals");
-      p.step = "voice";
-      p.job = await submit(FAL_MODELS.voiceChanger, { audio_url: p.vocals, voice: s.voice, model_id: "eleven_multilingual_sts_v2", output_format: "mp3_44100_128" });
-    } else if (p.step === "voice") {
-      p.voice = firstUrl(r, "audio") ?? undefined;
-      if (!p.voice) throw new Error("voice: no audio");
-      // compose plays only its audio tracks, mixed at equal level, so the voice and the effects go in as tracks.
-      const tracks = [p.voice, ...(p.stems ?? [])].map((u, i) => ({ id: `a${i}`, type: "audio", keyframes: [{ url: u, timestamp: 0, duration: ms }] }));
-      p.step = "mix";
-      p.job = await submit(FAL_MODELS.compose, { tracks: [{ id: "video", type: "video", keyframes: [{ url: video, timestamp: 0, duration: ms }] }, ...tracks] });
-    } else if (p.step === "mix") {
-      p.mix = typeof r.video_url === "string" ? r.video_url : (firstUrl(r, "video") ?? undefined);
-      if (!p.mix) throw new Error("mix: no video");
-      p.step = "level";
-      p.job = await submit(FAL_MODELS.loudness, { audio_url: p.mix, integrated_loudness: SHOT_LUFS, true_peak: -1 });
-    } else if (p.step === "level") {
-      p.level = firstUrl(r, "audio") ?? undefined;
-      if (!p.level) throw new Error("level: no audio");
-      p.step = "mux";
-      p.job = await submit(FAL_MODELS.muxAudio, { video_url: video, audio_url: p.level });
-    } else {
-      const out = firstUrl(r, "video");
-      if (!out) throw new Error("mux: no video");
-      s.voiced = out;
-      s.polish = undefined;
-    }
-  } catch (e) {
-    console.warn("story voice change failed; keeping Veo's voice", e instanceof Error ? e.message : e);
-    s.voiced = video;
-    s.polish = undefined;
-  }
 }
 
 /** Waits for one music job; throws if it failed, so the video goes on without music. */
@@ -644,6 +658,7 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
     }
     await Promise.all(
       st.shots.map(async (s) => {
+        if (s.line) s.tts = await readLine(s);
         s.img = await submit(FAL_MODELS.imageWithRef, {
           prompt: framePrompt(s, p.aspect, raw.look, st.cast),
           image_urls: [st.ref],
@@ -670,7 +685,7 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
     const kept = st.shots.filter((s) => s.voiced);
     if (kept.length < Math.max(1, Math.ceil(st.shots.length * 0.6))) return { state: "failed", error: "Too many shots couldn't be filmed." };
     st.shots = kept;
-    const lens = shotLengths(kept, p.seconds);
+    const lens = shotLengths(kept.map((s) => ({ line: s.line, clipSec: s.clipSec, speech: s.speech })), p.seconds);
     await Promise.all(
       kept.map(async (s, i) => {
         s.len = lens[i];
