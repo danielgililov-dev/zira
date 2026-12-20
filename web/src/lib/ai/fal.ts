@@ -28,6 +28,9 @@ export const FAL_MODELS = {
   // Full video shots: Veo 3.1 Lite makes each clip with its own sound (dialogue with lip-sync, sound effects).
   shotClip: process.env.FAL_MODEL_SHOT_CLIP || "fal-ai/veo3.1/lite/image-to-video",
   trimVideo: "fal-ai/workflow-utilities/trim-video",
+  music: process.env.FAL_MODEL_MUSIC || "cassetteai/music-generator", // $0.02 per minute of music
+  loudness: "fal-ai/ffmpeg-api/loudnorm",
+  compose: "fal-ai/ffmpeg-api/compose",
   muxAudio: "fal-ai/ffmpeg-api/merge-audio-video",
   joinVideos: "fal-ai/ffmpeg-api/merge-videos",
   captions: "fal-ai/workflow-utilities/auto-subtitle",
@@ -81,7 +84,7 @@ export async function check(job: Submitted): Promise<QueueCheck> {
   return { done: true, result: (await r.json()) as Record<string, unknown> };
 }
 
-export function firstUrl(result: Record<string, unknown>, field: "images" | "video" | "audio"): string | null {
+export function firstUrl(result: Record<string, unknown>, field: "images" | "video" | "audio" | "audio_file"): string | null {
   const v = result[field] as { url?: string } | { url?: string }[] | undefined;
   if (Array.isArray(v)) return v[0]?.url ?? null;
   return v?.url ?? null;

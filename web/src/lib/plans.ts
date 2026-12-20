@@ -72,6 +72,8 @@ export const COSTS = {
   // Veo 3.1 Lite image-to-video, 720p with sound (dialogue, lip-sync, effects): $0.05/s, one 4 s clip per shot. A shot
   // that fails is filmed again once (failed requests aren't billed); trims and joins are fal's free ffmpeg tools.
   shotClip: 0.2,
+  // Background score: CassetteAI at $0.02 per minute, plus fal's ffmpeg tools to level and mix it (fractions of a cent).
+  storyMusic: 0.05,
   storyPlan: 0.01, // fal any-llm (Gemini 2.5 Flash, standard rate): one short script, well under a cent
   captionsPerMin: 0.03, // fal auto-subtitle: $0.03 per minute (counted per started minute here); joining clips is free
   agentMessage: 0.04, // Claude Opus 5.5 ($4 in / $20 out per million tokens): worst case, max_tokens 1200 + capped history
@@ -109,6 +111,7 @@ export function storyScenes(seconds: number) {
 export function storyCost(seconds: number) {
   return (
     storyScenes(seconds) * (COSTS.sceneImage + COSTS.shotClip) * 1.05 +
+    COSTS.storyMusic +
     COSTS.storyPlan +
     COSTS.captionsPerMin * Math.ceil(seconds / 60)
   );

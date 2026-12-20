@@ -17,7 +17,10 @@ import type { StepResult } from "./types";
  *   4. cut       spoken shots keep their whole clip; the silent ones are trimmed so the shots add up to exactly the
  *                chosen length (free trim)
  *   5. join      clips joined in order (free ffmpeg endpoint)
- *   6. captions  word-by-word captions burned in (auto-subtitle)
+ *   6. music     a background score (CassetteAI, made while the shots film) turned down to sit under the dialogue,
+ *                mixed in and the whole soundtrack brought to social-media loudness (free ffmpeg endpoints). If any
+ *                of it fails, the video goes on without music.
+ *   7. captions  word-by-word captions burned in (auto-subtitle)
  *
  * Every step is a fal queue job; each browser poll advances whatever is ready, so no request waits on a model.
  */
@@ -77,10 +80,32 @@ interface Shot {
   final?: string;
 }
 
+/** The background-music steps, each a fal job and then its result. */
+interface MusicState {
+  prompt: string;
+  score?: Submitted; // the music
+  scoreUrl?: string;
+  quiet?: Submitted; // the music turned down
+  quietUrl?: string;
+  dialog?: Submitted; // the shots' own sound at a steady level
+  dialogUrl?: string;
+  mix?: Submitted; // video + both sounds
+  mixUrl?: string;
+  level?: Submitted; // the mixed soundtrack at social-media loudness
+  levelUrl?: string;
+  remux?: Submitted; // that soundtrack back on the video
+  url?: string;
+}
+
+/** Loudness targets (LUFS): dialogue and effects, the music well under them, and the finished video. */
+const DIALOG_LUFS = -16;
+const MUSIC_LUFS = -30;
+const FINAL_LUFS = -14;
+
 interface StoryState {
   kind: "story";
   v: 2;
-  stage: "plan" | "film" | "cut" | "join" | "captions";
+  stage: "plan" | "film" | "cut" | "join" | "music" | "captions";
   ref: string;
   plan?: Submitted;
   cast?: string;
@@ -88,6 +113,7 @@ interface StoryState {
   shots: Shot[];
   join?: Submitted;
   joined?: string;
+  music?: MusicState;
   caption?: Submitted;
   progress: string;
   lastPoll?: number;
@@ -102,13 +128,15 @@ const RULES = `- "visual": one sentence for the shot's first frame: who is in it
   age, colours, hair, clothing, materials), so they look the same in every shot. Not the main character (they come
   from a reference image). Empty if there are none.
 - "voices": a short voice description (age, gender, tone, accent) for every character who speaks.
+- "music": one line describing the instrumental background score for the whole video: genre, instruments, tempo and
+  mood matching the story (e.g. "playful pizzicato strings and light piano, bouncy, comedic"). No vocals.
 Never depict real, identifiable people, minors in any suggestive context, sexual content or graphic violence.`;
 
 const PLANNER = `You write and direct short animated movies for social media, like the viral AI animated shorts: the story
 plays out on screen in fast cuts, the characters talk to each other with real reactions and sound effects. No narrator.
 MAIN
 Turn the user's idea into exactly N shots in story order. Reply with JSON only, no code fences:
-{"cast":"...","voices":{"Name":"..."},"shots":[{"visual":"...","action":"...","speaker":"Name","line":"...","sound":"...","camera":"..."}]}
+{"cast":"...","voices":{"Name":"..."},"music":"...","shots":[{"visual":"...","action":"...","speaker":"Name","line":"...","sound":"...","camera":"..."}]}
 - The story: shot 1 hooks instantly (something surprising already happening), then clear stakes, escalating moments and
   a twist or payoff in the last shot. If the idea is vague, invent a specific, fun story. Keep it funny, sweet or
   exciting; dark only if the user asks for it.
@@ -125,7 +153,7 @@ fast cuts, the characters talk to each other with real reactions and sound effec
 MAIN
 The user wrote numbered lines; each is said on screen word for word, in order, by the main character unless the user's
 bracket names someone else. Never change, merge, split or drop a user line.
-Reply with JSON only, no code fences: {"cast":"...","voices":{"Name":"..."},"shots":[...]} where each shot is either
+Reply with JSON only, no code fences: {"cast":"...","voices":{"Name":"..."},"music":"...","shots":[...]} where each shot is either
   {"user":1,"speaker":"Name","visual":"...","action":"...","sound":"...","camera":"..."}  a user line, by its number
   {"line":"","visual":"...","action":"...","sound":"...","camera":"..."}                 a silent shot (reaction, action, insert)
   {"line":"...","speaker":"Name","visual":"...","action":"...","sound":"...","camera":"..."} a NEW line (only when told you may add lines)
@@ -392,6 +420,69 @@ async function advanceShot(s: Shot, aspect: string, lookKey: unknown, st: StoryS
   return null;
 }
 
+/** Waits for one music job; throws if it failed, so the video goes on without music. */
+async function result(job: Submitted, what: string): Promise<Record<string, unknown> | null> {
+  const c = await check(job);
+  if ("failed" in c) throw new Error(`${what}: ${c.failed}`);
+  return c.done ? c.result : null;
+}
+
+/**
+ * Advances the music as far as its finished jobs allow; true once the video with music is ready. Tested on fal:
+ * compose plays only its audio tracks (not the video's own sound) and mixes them at equal level, so the shots' sound
+ * goes in as a track of its own, the music is turned down beforehand, and the mix is brought back up afterwards.
+ */
+async function advanceMusic(m: MusicState, joined: string, seconds: number): Promise<boolean> {
+  const need = (url: string | null, what: string) => {
+    if (!url) throw new Error(`${what}: no output`);
+    return url;
+  };
+  if (m.score && !m.scoreUrl) {
+    const r = await result(m.score, "score");
+    if (r) {
+      m.scoreUrl = need(firstUrl(r, "audio_file") ?? firstUrl(r, "audio"), "score");
+      m.quiet = await submit(FAL_MODELS.loudness, { audio_url: m.scoreUrl, integrated_loudness: MUSIC_LUFS, true_peak: -2 });
+    }
+  }
+  if (m.quiet && !m.quietUrl) {
+    const r = await result(m.quiet, "quiet music");
+    if (r) m.quietUrl = need(firstUrl(r, "audio"), "quiet music");
+  }
+  if (m.dialog && !m.dialogUrl) {
+    const r = await result(m.dialog, "dialogue level");
+    if (r) m.dialogUrl = need(firstUrl(r, "audio"), "dialogue level");
+  }
+  if (m.quietUrl && m.dialogUrl && !m.mix) {
+    const ms = Math.round(seconds * 1000);
+    m.mix = await submit(FAL_MODELS.compose, {
+      tracks: [
+        { id: "video", type: "video", keyframes: [{ url: joined, timestamp: 0, duration: ms }] },
+        { id: "dialog", type: "audio", keyframes: [{ url: m.dialogUrl, timestamp: 0, duration: ms }] },
+        { id: "music", type: "audio", keyframes: [{ url: m.quietUrl, timestamp: 0, duration: ms }] },
+      ],
+    });
+  }
+  if (m.mix && !m.mixUrl) {
+    const r = await result(m.mix, "mix");
+    if (r) {
+      m.mixUrl = need(typeof r.video_url === "string" ? r.video_url : firstUrl(r, "video"), "mix");
+      m.level = await submit(FAL_MODELS.loudness, { audio_url: m.mixUrl, integrated_loudness: FINAL_LUFS, true_peak: -1 });
+    }
+  }
+  if (m.level && !m.levelUrl) {
+    const r = await result(m.level, "final level");
+    if (r) {
+      m.levelUrl = need(firstUrl(r, "audio"), "final level");
+      m.remux = await submit(FAL_MODELS.muxAudio, { video_url: m.mixUrl, audio_url: m.levelUrl });
+    }
+  }
+  if (m.remux && !m.url) {
+    const r = await result(m.remux, "soundtrack");
+    if (r) m.url = need(firstUrl(r, "video"), "soundtrack");
+  }
+  return Boolean(m.url);
+}
+
 export async function pollStory(gen: Generation): Promise<StepResult> {
   const st = gen.provider_state as unknown as StoryState;
   if (st.v !== 2) return { state: "failed", error: "This video was started before an update. Please make it again." };
@@ -399,6 +490,16 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
   const raw = gen.params as { seconds: number; scenes: number; aspect: string; look?: string; captions: boolean; captionStyle?: keyof typeof CAPTION_STYLES };
   const p = { ...raw, captionStyle: raw.captionStyle ?? "pop" };
   const running = (): StepResult => ({ state: "running", provider_state: { ...st, lastPoll: Date.now() } as unknown as Record<string, unknown> });
+
+  /** The video so far (with music when that worked), then captions if chosen. */
+  async function finish(): Promise<StepResult> {
+    const video = st.music?.url ?? st.joined!;
+    if (!p.captions) return { state: "done", output: { url: video, kind: "video" } };
+    st.caption = await submit(FAL_MODELS.captions, { video_url: video, language: "en", ...captionInput(p.captionStyle, p.aspect) });
+    st.stage = "captions";
+    st.progress = "Adding captions…";
+    return running();
+  }
 
   if (st.stage === "plan") {
     const c = await check(st.plan!);
@@ -412,6 +513,16 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
     st.cast = cut(parsed?.cast, 500) || undefined;
     st.voices = voicesOf(parsed);
     st.shots = fitPlan(planned, p.seconds, p.scenes);
+    // The score is made while the shots film; it only has to be ready by the time they're joined.
+    const musicPrompt = cut(parsed?.music, 300) || "light cinematic underscore, warm and playful";
+    try {
+      st.music = {
+        prompt: musicPrompt,
+        score: await submit(FAL_MODELS.music, { prompt: `${musicPrompt}, instrumental, no vocals`, duration: Math.min(180, Math.max(10, Math.ceil(p.seconds) + 1)) }),
+      };
+    } catch (e) {
+      console.warn("story music not started", e);
+    }
     await Promise.all(
       st.shots.map(async (s) => {
         s.img = await submit(FAL_MODELS.imageWithRef, {
@@ -485,11 +596,30 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
       st.joined = firstUrl(c.result, "video") ?? undefined;
       if (!st.joined) return { state: "failed", error: "Joining the shots returned no video." };
     }
-    if (!p.captions) return { state: "done", output: { url: st.joined, kind: "video" } };
-    st.caption = await submit(FAL_MODELS.captions, { video_url: st.joined, language: "en", ...captionInput(p.captionStyle, p.aspect) });
-    st.stage = "captions";
-    st.progress = "Adding captions…";
-    return running();
+    if (st.music) {
+      try {
+        st.music.dialog = await submit(FAL_MODELS.loudness, { audio_url: st.joined, integrated_loudness: DIALOG_LUFS, true_peak: -1 });
+        st.stage = "music";
+        st.progress = "Adding music…";
+        return running();
+      } catch (e) {
+        console.warn("story music skipped", e);
+        st.music = undefined;
+      }
+    }
+    return finish();
+  }
+
+  if (st.stage === "music") {
+    try {
+      const done = await advanceMusic(st.music!, st.joined!, p.seconds);
+      if (!done) return running();
+    } catch (e) {
+      // Music is a finishing touch: carry on without it rather than lose the video.
+      console.warn("story music failed; going on without it", gen.id, e instanceof Error ? e.message : e);
+      st.music = undefined;
+    }
+    return finish();
   }
 
   // captions
@@ -497,7 +627,7 @@ export async function pollStory(gen: Generation): Promise<StepResult> {
   if ("failed" in c || (c.done && !firstUrl(c.result, "video"))) {
     // Captions are the last touch: deliver the finished video without them rather than lose it.
     console.error("story captions failed", gen.id, "failed" in c ? c.failed : "no video");
-    return { state: "done", output: { url: st.joined!, kind: "video" } };
+    return { state: "done", output: { url: st.music?.url ?? st.joined!, kind: "video" } };
   }
   if (!c.done) return running();
   return { state: "done", output: { url: firstUrl(c.result, "video")!, kind: "video" } };
