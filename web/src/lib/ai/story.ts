@@ -433,7 +433,7 @@ function framePrompt(s: Shot, aspect: string, lookKey: unknown, cast?: string) {
   return (
     `${look(lookKey).frame}. Keep the art style of the reference image, and whenever the main character is in the shot, ` +
     `they look exactly like the reference (same face, hairstyle, outfit and proportions). The shot: ${sentence(s.visual)}` +
-    (cast ? ` Anyone or anything below that appears looks exactly as described: ${cast}` : "") +
+    (cast ? ` Anyone or anything below that appears looks exactly as described: ${sentence(cast)}` : "") +
     (s.line
       ? ` Framing: medium close-up of ${s.speaker || "the speaker"}, head and shoulders filling most of the frame, face ` +
         `large, sharp and lit, turned towards the camera at a slight angle, mouth closed; nobody else's face in front ` +
