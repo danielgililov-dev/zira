@@ -156,3 +156,12 @@ textarea::placeholder, input::placeholder { color: rgba(161, 161, 173, .75); }
 .headline-glow {
   filter: drop-shadow(0 .04em 0 rgba(120, 50, 120, .9)) drop-shadow(0 0 .35em rgba(242, 96, 158, .45));
 }
+
+/* Home scene walls: endless drifting columns / strip. */
+@keyframes wall-up { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+@keyframes wall-down { from { transform: translateY(-50%); } to { transform: translateY(0); } }
+@keyframes wall-x { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.wall-up { animation: wall-up 45s linear infinite; }
+.wall-down { animation: wall-down 45s linear infinite; }
+.wall-x { animation: wall-x 40s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .wall-up, .wall-down, .wall-x { animation: none; } }

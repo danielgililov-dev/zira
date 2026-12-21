@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { FAQ } from "@/components/home/FAQ";
 import { Gallery } from "@/components/home/Gallery";
+import { HeroStrip, HeroWall } from "@/components/home/HeroWall";
 import { StartCards } from "@/components/home/StartCards";
 import { IconArrow, IconBolt, IconFilm, IconLayers, IconSparkle, IconUser, IconWave } from "@/components/Icons";
 import { PROJECT_CREDITS, PLANS, SIGNUP_CREDITS } from "@/lib/plans";
@@ -26,7 +27,8 @@ export default function Home() {
           <div className="bg-grid pointer-events-none absolute inset-0 opacity-60" />
           <div className="pointer-events-none absolute left-1/2 top-[-200px] h-[620px] w-[1100px] -translate-x-1/2 rounded-full bg-[#8183f4]/20 blur-[150px]" />
           <div className="pointer-events-none absolute left-1/2 top-[120px] h-[340px] w-[640px] -translate-x-[20%] rounded-full bg-[#f2609e]/15 blur-[120px]" />
-          <div className="relative mx-auto flex max-w-5xl flex-col items-center px-4 pb-16 pt-10 text-center md:pt-16">
+          <HeroWall />
+          <div className="relative mx-auto flex max-w-3xl flex-col items-center px-4 pb-16 pt-10 text-center md:pt-16">
             {/* Cinematic wordmark: the 3D ribbon Z floats as the first letter of "Zira". */}
             <h1 className="relative flex items-end font-fun text-[6rem] font-bold leading-[.8] md:text-[11rem]" aria-label="Zira">
               <span className="relative -mr-[.1em] inline-block h-[1.3em] w-[1.3em] shrink-0 self-center">
@@ -39,21 +41,22 @@ export default function Home() {
               </span>
             </h1>
             <p className="mt-6 font-fun text-5xl font-bold leading-[1.02] md:text-[5.5rem]">
-              Type a story.
+              Your idea.
               <br />
-              <span className="headline-glow text-gradient">Star in it.</span>
+              <span className="headline-glow text-gradient">Now a cartoon.</span>
             </p>
-            <p className="mt-6 text-lg text-foreground/70 md:text-xl">Cartoon videos starring you, with voices and sound.</p>
+            <p className="mt-6 text-lg text-foreground/70 md:text-xl">Type what happens. Get an animated video with voices and sound.</p>
             <div className="mt-9 flex flex-col items-center gap-3 sm:flex-row">
-              <Link href="/character?from=photo" className="btn-grad flex items-center gap-2 rounded-full px-8 py-4 font-display text-lg shadow-[0_10px_40px_-8px_rgba(242,96,158,.6)]">
-                Turn me into a cartoon <IconArrow />
+              <Link href="/video" className="btn-grad flex items-center gap-2 rounded-full px-8 py-4 font-display text-lg shadow-[0_10px_40px_-8px_rgba(242,96,158,.6)]">
+                Make a video <IconArrow />
               </Link>
-              <Link href="/video" className="flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-8 py-4 font-display text-lg font-bold backdrop-blur hover:bg-white/10">
-                Make a video
+              <Link href="/character" className="flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-8 py-4 font-display text-lg font-bold backdrop-blur hover:bg-white/10">
+                Create a character
               </Link>
             </div>
             <p className="mt-4 text-sm text-muted">Free to start: {SIGNUP_CREDITS} credits when you sign up</p>
-            <div className="mt-14 max-w-xs text-[11px] font-semibold uppercase leading-6 tracking-[.18em] text-muted/80 md:max-w-none md:text-xs md:tracking-[.25em]">
+            <HeroStrip />
+            <div className="mt-10 max-w-xs xl:mt-14 text-[11px] font-semibold uppercase leading-6 tracking-[.18em] text-muted/80 md:max-w-none md:whitespace-nowrap md:text-xs md:tracking-[.25em]">
               Powered by {MODELS.join(" · ")}
             </div>
           </div>
