@@ -8,11 +8,13 @@ import { Logo } from "./Logo";
 import { useMe } from "./MeProvider";
 
 /** Pages that are part of the studio (signed-in app): they get the sidebar instead of the website header and footer. */
-const APP = ["/home", "/video", "/character", "/image", "/prompt", "/creations", "/billing", "/start", "/explore"];
+const APP = ["/home", "/video", "/character", "/image", "/prompt", "/creations", "/billing", "/start", "/explore", "/plans", "/tutorial", "/contact"];
 
+/** True on studio pages, and on every page once someone is signed in: signed-in users never see the website header. */
 export function useInApp() {
   const path = usePathname();
-  return APP.some((p) => path === p || path.startsWith(`${p}/`));
+  const { me } = useMe();
+  return Boolean(me?.signedIn) || APP.some((p) => path === p || path.startsWith(`${p}/`));
 }
 
 const MAIN = [

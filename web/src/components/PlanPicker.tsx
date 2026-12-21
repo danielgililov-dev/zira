@@ -92,7 +92,7 @@ export function PlanPicker({ onBack, compact = false }: { onBack?: () => void; c
                 Enough for up to {Math.floor(plus.credits / PROJECT_CREDITS)} character + short-video projects.
               </span>
               <span className="mt-1 block text-sm text-muted">
-                Each includes one character and one 5-second Standard video, excluding retries.
+                Each includes one character and one 10-second Seedance 2.5 Flash video, excluding retries.
               </span>
             </span>
           </li>
