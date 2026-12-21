@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { AppShell } from "@/components/AppShell";
+import { cookies } from "next/headers";
+import { AppShell, SessionHint } from "@/components/AppShell";
+import { AUTH_ENABLED } from "@/lib/supabase/env";
 import { BottomNav } from "@/components/BottomNav";
 import { Header } from "@/components/Header";
 import { MeProvider } from "@/components/MeProvider";
@@ -37,7 +39,10 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#0c0c10", width: "device-width", initialScale: 1 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Supabase keeps the session in "sb-<project>-auth-token" cookies. Without sign-in configured, everyone is the dev user.
+  const jar = await cookies();
+  const signedIn = !AUTH_ENABLED || jar.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
   return (
     <html lang="en" className={`${jakarta.variable} ${inter.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
@@ -57,10 +62,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </defs>
         </svg>
         <MeProvider>
+          <SessionHint signedIn={signedIn}>
           <Header />
           <AppShell>{children}</AppShell>
           <BottomNav />
           <PlanSheet />
+          </SessionHint>
         </MeProvider>
       </body>
     </html>

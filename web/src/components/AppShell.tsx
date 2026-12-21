@@ -1,20 +1,25 @@
 "use client";
 
 import Link from "next/link";
+import { createContext, useContext } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AccountButton, CreditsPill } from "./Header";
 import { IconCompass, IconFilm, IconHome, IconImage, IconLayers, IconSparkle, IconUser } from "./Icons";
 import { Logo } from "./Logo";
 import { useMe } from "./MeProvider";
 
-/** Pages that are part of the studio (signed-in app): they get the sidebar instead of the website header and footer. */
-const APP = ["/home", "/video", "/character", "/image", "/prompt", "/creations", "/billing", "/start", "/explore", "/plans", "/tutorial", "/contact"];
+/** The server's guess at page load: is there a sign-in cookie? Used until /api/me answers, so there's no flash. */
+const SignedInHint = createContext(false);
 
-/** True on studio pages, and on every page once someone is signed in: signed-in users never see the website header. */
+export function SessionHint({ signedIn, children }: { signedIn: boolean; children: React.ReactNode }) {
+  return <SignedInHint.Provider value={signedIn}>{children}</SignedInHint.Provider>;
+}
+
+/** Signed in: the studio (sidebar) on every page. Signed out: the public website (header and footer). */
 export function useInApp() {
-  const path = usePathname();
   const { me } = useMe();
-  return Boolean(me?.signedIn) || APP.some((p) => path === p || path.startsWith(`${p}/`));
+  const hint = useContext(SignedInHint);
+  return me ? me.signedIn : hint;
 }
 
 const MAIN = [
