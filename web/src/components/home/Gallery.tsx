@@ -56,7 +56,6 @@ export function IdeaCarousel() {
     const id = requestAnimationFrame(() => setAnimate(true));
     return () => cancelAnimationFrame(id);
   }, [animate]);
-  const current = index % n;
 
   return (
     <div className="[--n:2] md:[--n:3] xl:[--n:4]">
@@ -71,16 +70,6 @@ export function IdeaCarousel() {
       </div>
       <div className="mt-6 flex items-center justify-between">
         <button onClick={() => step(-1)} aria-label="Previous idea" className="grid h-14 w-14 rotate-180 place-items-center rounded-full border border-brand/40 bg-brand/10 transition hover:border-pink/60"><IconArrow /></button>
-        <div className="flex gap-2">
-          {EXAMPLES.map((e, i) => (
-            <button
-              key={e.title}
-              onClick={() => { setAnimate(true); setIndex(n + i); }}
-              aria-label={e.title}
-              className={`h-2 rounded-full transition-all ${i === current ? "btn-grad w-7" : "w-2 bg-white/20"}`}
-            />
-          ))}
-        </div>
         <button onClick={() => step(1)} aria-label="Next idea" className="grid h-14 w-14 place-items-center rounded-full border border-brand/40 bg-brand/10 transition hover:border-pink/60"><IconArrow /></button>
       </div>
     </div>
