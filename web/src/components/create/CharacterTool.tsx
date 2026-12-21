@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, download, type Generation } from "@/lib/client";
-import { CHARACTER_BASES, PHOTO_AGES, type CharacterBase, type PhotoAge } from "@/lib/ai/prompts";
+import { AGES, CHARACTER_BASES, type Age, type CharacterBase } from "@/lib/ai/prompts";
 import { CHARACTER_CREDITS, PROMPT_MAX } from "@/lib/plans";
 import { IconCheck, IconChevron, IconDownload, IconFilm, IconUpload, IconUser } from "../Icons";
 import { useMe } from "../MeProvider";
@@ -46,7 +46,7 @@ export function CharacterTool({ fromPhoto = false }: { fromPhoto?: boolean }) {
   const { me } = useMe();
   const [source, setSource] = useState<Source>(fromPhoto ? "photo" : "describe");
   const [base, setBase] = useState<CharacterBase>("boy");
-  const [age, setAge] = useState<PhotoAge>("auto");
+  const [age, setAge] = useState<Age>("auto");
   const [settings, setSettings] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
@@ -70,7 +70,7 @@ export function CharacterTool({ fromPhoto = false }: { fromPhoto?: boolean }) {
     run(
       source === "photo"
         ? { tool: "character", prompt: desc, name, params: { source, age, uploadUrl: photo, consent } }
-        : { tool: "character", prompt: desc, name, params: { source, base } },
+        : { tool: "character", prompt: desc, name, params: { source, base, age } },
     );
   };
 
@@ -165,7 +165,7 @@ export function CharacterTool({ fromPhoto = false }: { fromPhoto?: boolean }) {
               {upErr && <p className="mt-2 text-sm text-amber">{upErr}</p>}
               <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-[#0c0c10] p-3.5 text-sm">
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#8183f4]" />
-                <span>This is me, or I have the person&apos;s permission. (Parents: only your own child.)</span>
+                <span>This is me, or I have the person&apos;s permission.</span>
               </label>
             </div>
           )}
@@ -186,24 +186,25 @@ export function CharacterTool({ fromPhoto = false }: { fromPhoto?: boolean }) {
             <input value={name} onChange={(e) => setName(e.target.value.slice(0, 40))} placeholder="Nate (then use @Nate in videos)" className={field} />
           </div>
 
-          {source === "photo" && (
-            <div className="border-t border-line pt-4">
+          <div className="border-t border-line pt-4">
               <button onClick={() => setSettings((v) => !v)} className="flex w-full items-center justify-between rounded-xl py-1 text-left">
-                <span><span className="font-display font-bold">Settings</span> <span className="text-sm text-muted">· Age: {PHOTO_AGES[age].label}</span></span>
+                <span><span className="font-display font-bold">Settings</span> <span className="text-sm text-muted">· Age: {AGES[age].label}</span></span>
                 <IconChevron className={`h-5 w-5 text-muted transition ${settings ? "rotate-180" : ""}`} />
               </button>
               {settings && (
                 <div className="mt-4">
-                  <Label>Show them as</Label>
-                  <select value={age} onChange={(e) => setAge(e.target.value as PhotoAge)} className={`${field} appearance-none`}>
-                    {(Object.keys(PHOTO_AGES) as PhotoAge[]).map((a) => (
-                      <option key={a} value={a}>{PHOTO_AGES[a].label}</option>
+                  <Label>Age range</Label>
+                  <div className="relative">
+                    <select value={age} onChange={(e) => setAge(e.target.value as Age)} className={`${field} appearance-none pr-11`}>
+                    {(Object.keys(AGES) as Age[]).map((a) => (
+                      <option key={a} value={a}>{AGES[a].label}</option>
                     ))}
                   </select>
+                    <IconChevron className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" />
+                  </div>
                 </div>
               )}
-            </div>
-          )}
+          </div>
         </div>
 
         <div className="border-t border-line px-5 py-4 md:px-6">

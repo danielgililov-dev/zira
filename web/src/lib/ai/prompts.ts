@@ -18,15 +18,16 @@ export const CHARACTER_BASES = {
 } as const;
 export type CharacterBase = keyof typeof CHARACTER_BASES;
 
-/** For a character made from a photo: who the person is, if the user says so (otherwise the model judges). */
-export const PHOTO_AGES = {
+/** Optional age for any character (described or from a photo). "Auto" leaves it to the base or the photo. */
+export const AGES = {
   auto: { label: "Auto", prompt: "" },
-  kid: { label: "Kid", prompt: "Show them as a child." },
-  teen: { label: "Teen", prompt: "Show them as a teenager." },
-  adult: { label: "Adult", prompt: "Show them as an adult." },
-  older: { label: "Older", prompt: "Show them as an older adult." },
+  kid: { label: "Kid (6–10)", prompt: "Make them a child, about 6 to 10 years old." },
+  teen: { label: "Teen (13–17)", prompt: "Make them a teenager, about 13 to 17 years old." },
+  youngAdult: { label: "Young adult", prompt: "Make them a young adult, in their twenties." },
+  adult: { label: "Adult", prompt: "Make them an adult, in their thirties to fifties." },
+  senior: { label: "Senior", prompt: "Make them a senior, in their sixties or older." },
 } as const;
-export type PhotoAge = keyof typeof PHOTO_AGES;
+export type Age = keyof typeof AGES;
 
 export const ASPECTS = ["9:16", "1:1", "16:9"] as const;
 export type Aspect = (typeof ASPECTS)[number];
@@ -48,17 +49,18 @@ const SHEET_LAYOUT =
   "standing pose, identical face, hairstyle, outfit, colours and proportions in every view. No text, no labels, no " +
   "logos, no watermark.";
 
-export function characterSheetPrompt(desc: string, base: CharacterBase) {
+export function characterSheetPrompt(desc: string, base: CharacterBase, age: Age = "auto") {
   const who = [CHARACTER_BASES[base]?.prompt, desc].filter(Boolean).join(", ");
-  return `${SHEET_LAYOUT} The character: ${who}. Original character, ${CARTOON_STYLE}.`;
+  const ageNote = AGES[age]?.prompt ? ` ${AGES[age].prompt} (This age overrides any other age above.)` : "";
+  return `${SHEET_LAYOUT} The character: ${who}.${ageNote} Original character, ${CARTOON_STYLE}.`;
 }
 
 /** A cartoon version of the person in the photo, as a turnaround sheet. */
-export function photoCharacterPrompt(changes: string, age: PhotoAge) {
+export function photoCharacterPrompt(changes: string, age: Age) {
   return (
     `Turn the person in the photo into an original 3D cartoon character who clearly resembles them: keep their face ` +
     `shape, skin tone, eye colour, hairstyle, hair colour, facial hair, glasses and overall look, as if they were a ` +
-    `character in an animated film. ${PHOTO_AGES[age]?.prompt ?? ""} ` +
+    `character in an animated film. ${AGES[age]?.prompt ?? ""} ` +
     (changes ? `Changes: ${changes}. ` : "Keep their outfit from the photo, simplified. ") +
     `${CARTOON_STYLE}. ${SHEET_LAYOUT}`
   );

@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { DATA_DIR } from "../datadir";
 import { VIDEO_MODELS, type VideoModel } from "../plans";
-import { characterSheetPrompt, imagePrompt, photoCharacterPrompt, videoPrompt, type CharacterBase, type PhotoAge, type VideoRef } from "./prompts";
+import { characterSheetPrompt, imagePrompt, photoCharacterPrompt, videoPrompt, type CharacterBase, type Age, type VideoRef } from "./prompts";
 import type { Provider, StepResult } from "./types";
 
 /**
@@ -95,10 +95,10 @@ export const falProvider: Provider = {
         if (p.source === "photo") {
           if (!ref) return { state: "failed", error: "A photo is required." };
           model = FAL_MODELS.characterFromPhoto;
-          input = { prompt: photoCharacterPrompt(gen.prompt, p.age as PhotoAge), image_urls: [ref], aspect_ratio: "16:9", resolution: "1K", num_images: 1 };
+          input = { prompt: photoCharacterPrompt(gen.prompt, p.age as Age), image_urls: [ref], aspect_ratio: "16:9", resolution: "1K", num_images: 1 };
         } else {
           model = FAL_MODELS.character;
-          input = { prompt: characterSheetPrompt(gen.prompt, p.base as CharacterBase), aspect_ratio: "16:9", resolution: "1K", num_images: 1 };
+          input = { prompt: characterSheetPrompt(gen.prompt, p.base as CharacterBase, (p.age as Age) ?? "auto"), aspect_ratio: "16:9", resolution: "1K", num_images: 1 };
         }
         break;
       case "image":

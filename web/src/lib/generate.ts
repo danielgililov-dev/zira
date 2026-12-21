@@ -1,7 +1,7 @@
 import "server-only";
 import { alert } from "./alert";
 import { getProvider } from "./ai";
-import { ASPECTS, CHARACTER_BASES, PHOTO_AGES, type VideoRef } from "./ai/prompts";
+import { AGES, ASPECTS, CHARACTER_BASES, type VideoRef } from "./ai/prompts";
 import { persistOutput } from "./files";
 import {
   CHARACTER_CREDITS, IMAGE_CREDITS, PROMPT_MAX, VIDEO_CHARACTERS_MAX, VIDEO_MODELS, VIDEO_PROMPT_MAX, VIDEO_REFS_MAX,
@@ -61,14 +61,14 @@ export function checkRequest(body: GenRequest): Checked {
   switch (tool) {
     case "character": {
       const name = String(body.name ?? "").trim().slice(0, 40) || "My character";
+      const age = pick(p.age, Object.keys(AGES) as (keyof typeof AGES)[], "auto");
       if (fromPhoto) {
         if (!uploadUrl) throw new GenError("Upload a photo with one clear face.");
         if (p.consent !== true) throw new GenError("Confirm you have permission to use this photo.");
-        const age = pick(p.age, Object.keys(PHOTO_AGES) as (keyof typeof PHOTO_AGES)[], "auto");
         return { tool, prompt, name, params: { source: "photo", age, uploadUrl }, credits: CHARACTER_CREDITS, refId: null, uploadUrl };
       }
       const base = pick(p.base, Object.keys(CHARACTER_BASES) as (keyof typeof CHARACTER_BASES)[], "any");
-      return { tool, prompt, name, params: { source: "describe", base }, credits: CHARACTER_CREDITS, refId: null, uploadUrl: null };
+      return { tool, prompt, name, params: { source: "describe", base, age }, credits: CHARACTER_CREDITS, refId: null, uploadUrl: null };
     }
     case "image": {
       const aspect = pick(p.aspect, ASPECTS, "9:16");
