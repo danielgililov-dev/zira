@@ -1,0 +1,8 @@
+# Zira notes for Claude
+
+- Before launch, work through "Go live checklist" in README.md. Item 1 (moving Seedance videos from fal to
+  BytePlus) was agreed with the owner: bring it up when launch prep starts.
+- Never spend money on AI calls (fal, Anthropic, BytePlus) without asking the owner first; say the cost.
+- Paid AI for users stays off (`ZIRA_AI_LIVE=0`) until the owner approves going live.
+- There are no free signup credits: a plan is needed to create anything.
+- Signed-in users always get the studio (sidebar) layout; the public website header/footer is only for signed-out visitors.

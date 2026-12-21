@@ -72,12 +72,18 @@ and follow the checklist below.
 
 ## Go live checklist
 
-1. **Supabase** (new project): run `db/schema.sql` in the SQL editor; enable Google sign-in; set the site URL and
-   redirect URL `https://<domain>/auth/callback`; put the URL, publishable key and secret key in Vercel.
-2. **Stripe** (Zira's own account): `STRIPE_SECRET_KEY=sk_test_... node scripts/stripe-setup.mjs`; add the webhook
-   (events listed by the script) and `STRIPE_WEBHOOK_SECRET`; in the customer portal allow switching between the
-   three plans with downgrades at period end. Repeat with live keys when ready.
-3. **Vercel**: new project from this repo, root directory `web`, all env vars from `.env.example`, Zira's domain.
-4. **AI (after approval)**: check model ids and prices on fal.ai, update `COSTS` in `web/src/lib/plans.ts` if they
-   changed and re-run the margin check, add `FAL_KEY` and `ANTHROPIC_API_KEY`, then set `ZIRA_AI_LIVE=1`.
-5. Replace the example cards on Home / Explore with real Zira-made videos.
+Supabase, Stripe (test mode), Vercel and Google sign-in are already set up. Before charging real customers:
+
+1. **Videos on BytePlus (decided, do this before launch):** buy Seedance straight from BytePlus (ByteDance's
+   own cloud) instead of through fal. It was about half fal's price (10 s Seedance 2.5: ~$2.31 vs ~$4.73).
+   Re-check current prices and that Seedance 2.5 is offered first; if the gap is small, stay on fal. Add a
+   BytePlus provider for the Seedance models only (Kling and images stay on fal), then rebalance plan credits
+   (`web/src/lib/plans.ts`, `node scripts/check-margins.mjs`) so each plan gives more videos at the same margin.
+2. **AI (after approval):** check model ids and prices, update `COSTS` / `VIDEO_MODELS` in `web/src/lib/plans.ts`
+   and re-run the margin check, add `ANTHROPIC_API_KEY`, then set `ZIRA_AI_LIVE=1`. Set a spending limit first.
+3. **Stripe live:** business and bank details, `STRIPE_SECRET_KEY=sk_live_... node scripts/stripe-setup.mjs`,
+   live webhook and `STRIPE_WEBHOOK_SECRET`.
+4. **Domain:** buy it, add it in Vercel, update Supabase's site and redirect URLs (`https://<domain>/auth/callback`).
+5. **Paid tiers:** Vercel Pro (~$20/mo, required once taking payments) and Supabase Pro (~$25/mo).
+6. **Google sign-in:** publish the OAuth app in Google Cloud.
+7. Replace example art and the Story ideas cards with real Zira-made videos.
