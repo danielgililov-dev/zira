@@ -6,7 +6,6 @@ import { api, type Generation } from "@/lib/client";
 import { AGENT_CREDITS, CHARACTER_CREDITS } from "@/lib/plans";
 import { IconArrow, IconPlay, IconPlus } from "../Icons";
 import { useMe } from "../MeProvider";
-import { FirstRunBanner } from "./CreateHub";
 
 function Badge({ children }: { children: React.ReactNode }) {
   return <span className="inline-block rounded-full border border-pink/60 bg-[#0c0c10]/85 px-3 py-1 text-xs font-bold text-pink backdrop-blur">{children}</span>;
@@ -62,7 +61,6 @@ export function Studio() {
 
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-32 pt-8 md:px-8 lg:pt-2">
-      <FirstRunBanner />
       <div className="text-sm font-bold uppercase tracking-[.25em] text-brand">Studio</div>
       <h1 className="mt-2 font-display text-4xl font-extrabold tracking-tight md:text-6xl">
         {me?.signedIn ? <>Welcome <span className="text-gradient">back</span></> : <>Welcome to <span className="text-gradient">Zira</span></>}
