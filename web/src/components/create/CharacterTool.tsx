@@ -118,7 +118,14 @@ export function CharacterTool({ fromPhoto = false }: { fromPhoto?: boolean }) {
                     onClick={() => setBase(b)}
                     className={`relative overflow-hidden rounded-2xl border-2 transition ${base === b ? "border-brand glow" : "border-transparent hover:border-white/20"}`}
                   >
-                    <div className="aspect-[3/4]"><Turnaround kind={b} /></div>
+                    <div className="aspect-[3/4]">
+                      {b === "any" ? (
+                        <Turnaround kind={b} />
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element -- static art from /public
+                        <img src={`/bases/${b}.webp`} alt="" className="h-full w-full object-cover" />
+                      )}
+                    </div>
                     <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2 pb-1.5 pt-5 text-left font-display text-sm font-bold">{CHARACTER_BASES[b].label}</span>
                     {base === b && (
                       <span className="btn-grad absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full"><IconCheck className="h-3 w-3" /></span>
