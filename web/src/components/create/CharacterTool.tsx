@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { api, download, type Generation } from "@/lib/client";
 import { CHARACTER_BASES, PHOTO_AGES, type CharacterBase, type PhotoAge } from "@/lib/ai/prompts";
-import { CHARACTER_CREDITS } from "@/lib/plans";
-import { IconCheck, IconFilm, IconImage, IconUpload, IconUser } from "../Icons";
-import { CreateButton, Panel, PromptBox, ResultPanel, Segmented, ToolHeader, useUpload } from "./parts";
+import { CHARACTER_CREDITS, PROMPT_MAX } from "@/lib/plans";
+import { IconCheck, IconChevron, IconDownload, IconFilm, IconUpload, IconUser } from "../Icons";
+import { useMe } from "../MeProvider";
+import { CreateButton, Media, useUpload } from "./parts";
 import { Turnaround } from "./Turnaround";
 import { useGenerate } from "./useGenerate";
 
@@ -13,164 +15,270 @@ export const CHARACTER_PRESETS = [
   { label: "Barber", text: "Curly dark hair, a white T-shirt, a gold chain and a confident smile." },
   { label: "Chef", text: "A neat beard, a white chef jacket with rolled sleeves and a tea towel on the shoulder." },
   { label: "Skater", text: "Messy blonde hair, an oversized hoodie, baggy jeans and scuffed sneakers." },
-  { label: "Gamer", text: "Short pink hair, round glasses, a black graphic tee and headphones around the neck." },
-  { label: "Superhero", text: "A bright red suit with a lightning bolt on the chest, a flowing cape and a big heroic grin." },
-];
-
-const PHOTO_PRESETS = [
-  { label: "As is", text: "" },
-  { label: "Superhero", text: "Wearing a superhero suit with a cape." },
-  { label: "Astronaut", text: "Wearing a white astronaut suit." },
-  { label: "Footballer", text: "Wearing a football kit with the number 10." },
 ];
 
 type Source = "describe" | "photo";
+type View = "latest" | "mine";
+
+const field = "w-full rounded-2xl border border-line bg-[#0c0c10] px-4 py-3 outline-none transition focus:border-brand/60";
+
+function Label({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
+  return (
+    <div className="mb-2 flex items-baseline justify-between gap-3">
+      <span className="font-display font-bold">{children}</span>
+      {aside && <span className="text-sm text-muted">{aside}</span>}
+    </div>
+  );
+}
+
+/** The user's finished characters, newest first. */
+function useMyCharacters(reloadKey: unknown) {
+  const { me } = useMe();
+  const [items, setItems] = useState<Generation[] | null>(null);
+  useEffect(() => {
+    if (!me?.signedIn) return;
+    api<Generation[]>("/api/generations?tool=character&status=succeeded").then(setItems).catch(() => setItems([]));
+  }, [me?.signedIn, reloadKey]);
+  return items;
+}
 
 export function CharacterTool({ fromPhoto = false }: { fromPhoto?: boolean }) {
+  const { me } = useMe();
   const [source, setSource] = useState<Source>(fromPhoto ? "photo" : "describe");
   const [base, setBase] = useState<CharacterBase>("boy");
   const [age, setAge] = useState<PhotoAge>("auto");
+  const [settings, setSettings] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
   const [name, setName] = useState("");
   const [desc, setDesc] = useState("");
+  const [view, setView] = useState<View>("latest");
+  const [picked, setPicked] = useState<Generation | null>(null);
   const file = useRef<HTMLInputElement>(null);
-  const { upload, uploading, err } = useUpload();
+  const { upload: send, uploading, err: upErr } = useUpload();
   const { gen, busy, error, run } = useGenerate();
+  const mine = useMyCharacters(gen?.status);
 
   const ready = source === "photo" ? Boolean(photo) && consent : Boolean(desc.trim());
-  const create = () =>
+  const hint = source === "photo"
+    ? !photo ? "Upload a photo to continue" : !consent ? "Tick the permission box to continue" : null
+    : !desc.trim() ? "Describe your character to continue" : null;
+
+  const create = () => {
+    setPicked(null);
+    setView("latest");
     run(
       source === "photo"
         ? { tool: "character", prompt: desc, name, params: { source, age, uploadUrl: photo, consent } }
         : { tool: "character", prompt: desc, name, params: { source, base } },
     );
+  };
+
+  const upload = async (f: File) => {
+    const url = await send(f);
+    if (url) setPhoto(url);
+  };
+
+  // What the big preview shows: a picked character, else the one being made, else the newest one.
+  const shown = picked ?? (gen ? gen : mine?.[0] ?? null);
 
   return (
-    <div className="space-y-5">
-      <ToolHeader icon={<IconUser className="h-7 w-7" />} title="Characters" subtitle="Make a cartoon star, or turn yourself into one." />
-
-      <Segmented
-        options={[
-          { value: "describe" as Source, label: "Describe", note: "Start from a preset" },
-          { value: "photo" as Source, label: "From a photo", note: "Make yourself a cartoon" },
-        ]}
-        value={source}
-        onChange={setSource}
-      />
-
-      {source === "describe" ? (
-        <Panel title="Who are they?">
-          <div className="grid grid-cols-4 gap-2.5 md:gap-3">
-            {(Object.keys(CHARACTER_BASES) as CharacterBase[]).map((b) => (
+    <div className="grid gap-5 lg:grid-cols-[minmax(380px,460px)_1fr] lg:items-start">
+      {/* Left: the form, with the Generate button pinned to the bottom of the card. */}
+      <section className="flex flex-col rounded-[28px] border border-line bg-panel lg:sticky lg:top-4 lg:h-[calc(100dvh-120px)]">
+        <div className="px-5 pt-5 md:px-6 md:pt-6">
+          <div className="flex items-center gap-4">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-brand/40 bg-brand/10 text-brand"><IconUser className="h-6 w-6" /></span>
+            <div>
+              <h1 className="font-display text-3xl font-extrabold tracking-tight">Characters</h1>
+              <p className="text-sm text-muted">Create them once, then cast them in any video.</p>
+            </div>
+          </div>
+          <div className="mt-5 grid grid-cols-2 gap-1 rounded-2xl border border-line bg-[#0c0c10] p-1">
+            {(["describe", "photo"] as Source[]).map((s) => (
               <button
-                key={b}
-                onClick={() => setBase(b)}
-                className={`overflow-hidden rounded-2xl border-2 text-left transition ${base === b ? "border-brand bg-brand/10 glow" : "border-line"}`}
+                key={s}
+                onClick={() => setSource(s)}
+                className={`rounded-xl py-2.5 font-display font-bold transition ${source === s ? "bg-[#24242c] text-white shadow-[inset_0_0_0_1px_rgba(139,140,248,.5)]" : "text-muted hover:text-white"}`}
               >
-                <div className="aspect-[3/4]">
-                  <Turnaround kind={b} />
-                </div>
-                <div className="flex items-center justify-between gap-1 px-2.5 py-2 font-display text-sm font-bold md:text-base">
-                  {CHARACTER_BASES[b].label}
-                  {base === b && (
-                    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full btn-grad">
-                      <IconCheck className="h-3 w-3" />
-                    </span>
-                  )}
-                </div>
+                {s === "describe" ? "Describe" : "From a photo"}
               </button>
             ))}
           </div>
-          <p className="mt-3 text-sm text-muted">You get one sheet showing your character from every angle, plus a face close-up. It keeps them looking the same in every video.</p>
-        </Panel>
-      ) : (
-        <Panel title="Your photo" aside="A clear, front-facing photo works best">
-          <div className="flex gap-4">
-            <button
-              onClick={() => file.current?.click()}
-              className={`grid h-44 w-36 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-dashed transition ${photo ? "border-pink" : "border-line hover:border-brand/60"}`}
-            >
-              {photo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={photo} alt="Your photo" className="h-full w-full object-cover" />
-              ) : (
-                <span className="flex flex-col items-center gap-1 text-sm font-semibold text-muted">
-                  <IconUpload className="h-7 w-7" />
-                  {uploading ? "Uploading…" : "Upload photo"}
-                </span>
-              )}
-            </button>
-            <input
-              ref={file}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              hidden
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                e.target.value = "";
-                if (f) {
-                  const url = await upload(f);
-                  if (url) setPhoto(url);
-                }
-              }}
-            />
-            <div className="min-w-0 flex-1 space-y-3">
-              <div className="text-sm font-semibold">Show them as</div>
-              <div className="flex flex-wrap gap-2">
-                {(Object.keys(PHOTO_AGES) as PhotoAge[]).map((a) => (
+        </div>
+
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 pb-5 pt-5 md:px-6">
+          {source === "describe" ? (
+            <div>
+              <Label>Start from</Label>
+              <div className="grid grid-cols-4 gap-2">
+                {(Object.keys(CHARACTER_BASES) as CharacterBase[]).map((b) => (
                   <button
-                    key={a}
-                    onClick={() => setAge(a)}
-                    className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${age === a ? "border-brand bg-brand/10" : "border-line"}`}
+                    key={b}
+                    onClick={() => setBase(b)}
+                    className={`relative overflow-hidden rounded-2xl border-2 transition ${base === b ? "border-brand glow" : "border-transparent hover:border-white/20"}`}
                   >
-                    {PHOTO_AGES[a].label}
+                    <div className="aspect-[3/4]"><Turnaround kind={b} /></div>
+                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2 pb-1.5 pt-5 text-left font-display text-sm font-bold">{CHARACTER_BASES[b].label}</span>
+                    {base === b && (
+                      <span className="btn-grad absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full"><IconCheck className="h-3 w-3" /></span>
+                    )}
                   </button>
                 ))}
               </div>
-              {photo && (
-                <button onClick={() => file.current?.click()} className="text-sm text-muted underline">Use a different photo</button>
+            </div>
+          ) : (
+            <div>
+              <Label aside="Clear and front-facing works best">Your photo</Label>
+              <button
+                onClick={() => file.current?.click()}
+                className={`grid h-48 w-full place-items-center overflow-hidden rounded-2xl border-2 border-dashed transition ${photo ? "border-pink/70" : "border-line hover:border-brand/60"}`}
+              >
+                {photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={photo} alt="Your photo" className="h-full w-full object-contain" />
+                ) : (
+                  <span className="flex flex-col items-center gap-2 text-sm font-semibold text-muted">
+                    <IconUpload className="h-7 w-7" />
+                    {uploading ? "Uploading…" : "Upload a photo"}
+                  </span>
+                )}
+              </button>
+              <input
+                ref={file}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) upload(f);
+                }}
+              />
+              {upErr && <p className="mt-2 text-sm text-amber">{upErr}</p>}
+              <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-[#0c0c10] p-3.5 text-sm">
+                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#8183f4]" />
+                <span>This is me, or I have the person&apos;s permission. (Parents: only your own child.)</span>
+              </label>
+            </div>
+          )}
+
+          <div>
+            <Label aside={`${desc.length}/${PROMPT_MAX}`}>{source === "photo" ? "Any changes?" : "Describe the look"}</Label>
+            <textarea
+              value={desc}
+              onChange={(e) => setDesc(e.target.value.slice(0, PROMPT_MAX))}
+              rows={4}
+              placeholder={source === "photo" ? "Optional: keep my look, but give me a red hoodie…" : "Curly red hair, a yellow raincoat, freckles and a big grin…"}
+              className={`${field} resize-none leading-relaxed`}
+            />
+          </div>
+
+          <div>
+            <Label aside="Optional">Name</Label>
+            <input value={name} onChange={(e) => setName(e.target.value.slice(0, 40))} placeholder="Nate (then use @Nate in videos)" className={field} />
+          </div>
+
+          {source === "photo" && (
+            <div className="border-t border-line pt-4">
+              <button onClick={() => setSettings((v) => !v)} className="flex w-full items-center justify-between rounded-xl py-1 text-left">
+                <span><span className="font-display font-bold">Settings</span> <span className="text-sm text-muted">· Age: {PHOTO_AGES[age].label}</span></span>
+                <IconChevron className={`h-5 w-5 text-muted transition ${settings ? "rotate-180" : ""}`} />
+              </button>
+              {settings && (
+                <div className="mt-4">
+                  <Label>Show them as</Label>
+                  <select value={age} onChange={(e) => setAge(e.target.value as PhotoAge)} className={`${field} appearance-none`}>
+                    {(Object.keys(PHOTO_AGES) as PhotoAge[]).map((a) => (
+                      <option key={a} value={a}>{PHOTO_AGES[a].label}</option>
+                    ))}
+                  </select>
+                </div>
               )}
             </div>
+          )}
+        </div>
+
+        <div className="border-t border-line px-5 py-4 md:px-6">
+          <CreateButton credits={CHARACTER_CREDITS} busy={busy} disabled={!ready} label="Generate character" onClick={create} />
+          {hint && me?.signedIn && (me.active || me.owner) && <p className="mt-2 text-center text-sm text-muted">{hint}</p>}
+        </div>
+      </section>
+
+      {/* Right: the latest character, or the user's library. */}
+      <section className="flex min-h-[520px] flex-col rounded-[28px] border border-line bg-panel lg:h-[calc(100dvh-120px)]">
+        <div className="flex gap-2 border-b border-line p-4">
+          {(["latest", "mine"] as View[]).map((v) => (
+            <button
+              key={v}
+              onClick={() => setView(v)}
+              className={`rounded-xl px-4 py-2 font-display font-bold transition ${view === v ? "bg-[#24242c] text-white shadow-[inset_0_0_0_1px_rgba(139,140,248,.5)]" : "text-muted hover:text-white"}`}
+            >
+              {v === "latest" ? "Latest" : `My characters${mine?.length ? ` · ${mine.length}` : ""}`}
+            </button>
+          ))}
+        </div>
+
+        {view === "latest" ? (
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center p-5 md:p-8">
+            {busy ? (
+              <div className="w-full max-w-md text-center">
+                <div className="h-2 overflow-hidden rounded-full bg-line"><div className="progress-shimmer bg-grad h-full w-full" /></div>
+                <p className="mt-4 font-display text-lg font-bold">Drawing your character…</p>
+                <p className="mt-1 text-sm text-muted">Usually under a minute. You can leave this page.</p>
+              </div>
+            ) : error ? (
+              <p className="max-w-md rounded-2xl border border-amber/30 bg-amber/10 p-4 text-amber">{error}</p>
+            ) : shown?.status === "succeeded" ? (
+              <>
+                <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+                  <Media gen={shown} className="max-h-full w-auto max-w-full object-contain" />
+                </div>
+                {shown.name && <p className="mt-3 font-display text-lg font-bold">{shown.name}</p>}
+                <div className="mt-4 flex flex-wrap justify-center gap-3">
+                  <button onClick={() => download(shown.output!.url, `zira-${shown.name ?? "character"}`)} className="flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-6 py-3 font-display font-bold hover:bg-white/10">
+                    <IconDownload className="h-5 w-5" /> Download
+                  </button>
+                  <Link href={`/video?ref=${shown.id}`} className="btn-grad flex items-center gap-2 rounded-full px-6 py-3 font-display">
+                    <IconFilm className="h-5 w-5" /> Use in video
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <div className="max-w-sm text-center">
+                <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-brand/10 text-brand"><IconUser className="h-8 w-8" /></div>
+                <p className="mt-4 font-display text-xl font-bold">Your character shows up here</p>
+                <p className="mt-1 text-muted">You get one sheet with every angle plus a face close-up, so they look the same in every video.</p>
+              </div>
+            )}
           </div>
-          {err && <p className="mt-2 text-sm text-amber">{err}</p>}
-          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-[#1f1f26] p-4 text-sm">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[#8183f4]" />
-            <span>This is me, or I have the person&apos;s permission to use this photo. (Parents: only upload your own child&apos;s photo.)</span>
-          </label>
-        </Panel>
-      )}
-
-      <Panel title={source === "photo" ? "Any changes?" : "Describe them"} aside={source === "photo" ? "Optional" : "Hair, clothes, personality"}>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value.slice(0, 40))}
-          placeholder="Name, e.g. Nate (then use @Nate)"
-          className="mb-3 w-full rounded-2xl border border-line bg-[#1f1f26] px-4 py-3 text-lg outline-none focus:border-brand/60"
-        />
-        {source === "photo" ? (
-          <PromptBox value={desc} onChange={setDesc} placeholder="Keep my look, but give me a red hoodie…" presets={PHOTO_PRESETS} rows={3} />
         ) : (
-          <PromptBox
-            value={desc}
-            onChange={setDesc}
-            placeholder="Messy black hair, oversized hoodie, blue jeans, always grinning…"
-            presets={CHARACTER_PRESETS}
-            example={CHARACTER_PRESETS[0].text}
-          />
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-5">
+            {mine === null ? (
+              <p className="p-4 text-muted">Loading…</p>
+            ) : mine.length === 0 ? (
+              <p className="p-4 text-muted">No characters yet. Make your first one on the left.</p>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+                {mine.map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => {
+                      setPicked(c);
+                      setView("latest");
+                    }}
+                    className="group overflow-hidden rounded-2xl border border-line bg-[#0c0c10] text-left transition hover:border-brand/60"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={c.output!.url} alt={c.name ?? "Character"} className="aspect-[16/10] w-full object-cover" />
+                    <div className="truncate px-3 py-2 font-semibold">{c.name ?? "Character"}</div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
-      </Panel>
-
-      <ResultPanel gen={gen} busy={busy} error={error}>
-        {gen && (
-          <>
-            <Link href={`/video?ref=${gen.id}`} className="flex items-center gap-2 rounded-xl bg-white/[.07] px-4 py-2.5 font-semibold hover:bg-white/10"><IconFilm /> Make a video</Link>
-            <Link href={`/image?ref=${gen.id}`} className="flex items-center gap-2 rounded-xl bg-white/[.07] px-4 py-2.5 font-semibold hover:bg-white/10"><IconImage /> Put them in a scene</Link>
-          </>
-        )}
-      </ResultPanel>
-
-      <CreateButton credits={CHARACTER_CREDITS} busy={busy} disabled={!ready} label="Create character" onClick={create} />
+      </section>
     </div>
   );
 }

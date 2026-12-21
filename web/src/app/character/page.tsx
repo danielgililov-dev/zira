@@ -6,7 +6,7 @@ export const metadata = { title: "Characters — Zira" };
 export default async function Page(props: PageProps<"/character">) {
   const sp = await props.searchParams;
   return (
-    <ToolPage>
+    <ToolPage wide>
       <CharacterTool fromPhoto={str(sp.from) === "photo"} />
     </ToolPage>
   );
