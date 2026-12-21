@@ -42,7 +42,7 @@ export const metadata: Metadata = {
   title: "Zira — AI cartoon videos with your characters",
   description:
     "Turn yourself or an original character into a cartoon, then make animated videos with voices, lip-sync and sound.",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: [{ url: "/favicon-64.png", type: "image/png" }], apple: "/apple-icon.png" },
 };
 
 export const viewport: Viewport = { themeColor: "#0c0c10", width: "device-width", initialScale: 1 };
