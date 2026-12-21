@@ -5,44 +5,14 @@ import { IconArrow } from "@/components/Icons";
 
 export const metadata = { title: "Story ideas — Zira" };
 
-/** "How to go viral": one tip each, with a weak and a strong prompt. "Try it" opens the video generator with the strong one. */
-const TIPS = [
-  {
-    n: "01", title: "Hook in the first second",
-    tip: "Start mid-action. The first second decides if people keep watching.",
-    weak: "@Me is in the kitchen making breakfast.",
-    strong: "@Me flips a pancake so high it sticks to the ceiling, then slowly looks up in horror.",
-  },
-  {
-    n: "02", title: "Put dialogue in quotes",
-    tip: "Quoted lines are spoken out loud, with lip-sync. One punchy line beats a speech.",
-    weak: "@Me tells his friend the pizza is gone.",
-    strong: '@Me stares into the empty pizza box. Close-up: "Who. Ate. My. Pizza?!"',
-  },
-  {
-    n: "03", title: "Close-ups for the funny faces",
-    tip: "Reactions are the joke. Ask for a close-up on the face that matters.",
-    weak: "Grandma tastes the hot sauce.",
-    strong: "Grandma tastes the hot sauce. Extreme close-up: her eyes water, her face turns bright red, steam shoots out of her ears.",
-  },
-  {
-    n: "04", title: "End on a twist",
-    tip: "The last beat gets the replay. Flip the expectation at the end.",
-    weak: "@Me trains hard and wins the race.",
-    strong: "@Me trains for months, wins the race, lifts the trophy... and a toddler walks past carrying a bigger one.",
-  },
-  {
-    n: "05", title: "10–15 seconds is the sweet spot",
-    tip: "Short videos get watched to the end and replayed. Aim for 2–3 quick shots.",
-    weak: "A long day at school, from waking up to going to bed.",
-    strong: "Shot 1: the alarm rings. Shot 2: @Me sprints to the bus in pajamas. Shot 3: the whole bus bursts out laughing.",
-  },
-  {
-    n: "06", title: "@mention your cast",
-    tip: "Use @Name so the AI keeps every character looking like your character sheet.",
-    weak: "A boy and his grandma bake cookies.",
-    strong: '@Me and @Grandma bake cookies; the mixer explodes flour everywhere. @Grandma, deadpan: "Again?"',
-  },
+/** Quick prompt tricks. Tapping one opens the video generator with its example. */
+const TRICKS = [
+  { title: "Start mid-action", hue: 20, example: "@Me flips a pancake so high it sticks to the ceiling, then slowly looks up." },
+  { title: "Put lines in quotes", hue: 330, example: '@Me stares into the empty pizza box: "Who. Ate. My. Pizza?!"' },
+  { title: "Zoom in on faces", hue: 280, example: "Grandma tries the hot sauce. Extreme close-up: her eyes water, steam shoots out of her ears." },
+  { title: "Twist the ending", hue: 200, example: "@Me wins the race and lifts the trophy... then a toddler walks past with a bigger one." },
+  { title: "Keep it short", hue: 150, example: "The alarm rings. @Me sprints to the bus in pajamas. The whole bus bursts out laughing." },
+  { title: "@mention your cast", hue: 45, example: '@Me and @Grandma bake cookies, the mixer explodes flour everywhere. @Grandma: "Again?"' },
 ];
 
 export default function ExplorePage() {
@@ -53,33 +23,32 @@ export default function ExplorePage() {
         <h1 className="mt-2 font-display text-4xl font-extrabold tracking-tight md:text-6xl">Story <span className="text-gradient">ideas</span></h1>
         <p className="mb-8 mt-3 text-lg text-muted">Proven viral stories. Tap one, then swap in your characters with @mentions.</p>
         <IdeaCarousel />
-        <div className="mesh mt-14 rounded-3xl border border-white/10 p-7 md:p-10">
-          <h2 className="font-display text-4xl font-extrabold leading-tight md:text-5xl">HOW TO<br /><span className="text-gradient">GO VIRAL</span></h2>
-          <p className="mt-4 max-w-xl text-lg text-foreground/80">Six tricks that turn an okay prompt into a video people replay. Tap one to try the strong version.</p>
-          <div className="mt-8 grid gap-3 md:grid-cols-2">
-            {TIPS.map((t) => (
+        <div className="mesh mt-14 rounded-3xl border border-white/10 p-6 md:p-8">
+          <h2 className="font-display text-3xl font-extrabold tracking-tight md:text-4xl">
+            Prompt <span className="text-gradient">tricks</span>
+          </h2>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {TRICKS.map((t, i) => (
               <Link
-                key={t.n}
-                href={`/video?prompt=${encodeURIComponent(t.strong)}`}
-                className="group flex flex-col rounded-2xl border border-white/10 bg-black/30 p-5 transition hover:border-pink/50"
+                key={t.title}
+                href={`/video?prompt=${encodeURIComponent(t.example)}`}
+                className={`group relative flex flex-col overflow-hidden rounded-3xl border border-white/10 p-5 transition duration-300 hover:-translate-y-1 hover:border-white/25 ${i % 2 ? "hover:rotate-[0.6deg]" : "hover:-rotate-[0.6deg]"}`}
+                style={{ background: `radial-gradient(120% 90% at 0% 0%, hsl(${t.hue} 80% 55% / .22), transparent 60%), rgba(0,0,0,.35)` }}
               >
-                <span className="flex items-baseline gap-3">
-                  <span className="text-gradient font-display text-lg font-extrabold">{t.n}</span>
-                  <span className="font-display text-lg font-extrabold">{t.title}</span>
+                <span
+                  className="absolute -bottom-7 right-3 select-none font-display text-[7rem] font-extrabold leading-none opacity-15 transition group-hover:opacity-25"
+                  style={{ color: `hsl(${t.hue} 85% 65%)` }}
+                  aria-hidden
+                >
+                  {i + 1}
                 </span>
-                <span className="mt-1 text-sm text-foreground/70">{t.tip}</span>
-                <span className="mt-4 grid gap-2 text-sm">
-                  <span className="rounded-xl border border-white/5 bg-white/[.03] px-3 py-2 text-foreground/50">
-                    <span className="mr-2 text-xs font-bold uppercase tracking-wider text-foreground/40">Weak</span>
-                    <span className="line-through decoration-foreground/30">{t.weak}</span>
-                  </span>
-                  <span className="rounded-xl border border-brand/30 bg-brand/10 px-3 py-2 text-foreground/90">
-                    <span className="mr-2 text-xs font-bold uppercase tracking-wider text-pink">Strong</span>
-                    {t.strong}
-                  </span>
-                </span>
-                <span className="mt-4 flex items-center gap-2 text-sm font-semibold">
-                  Try it <IconArrow className="h-4 w-4 transition group-hover:translate-x-1" />
+                <span className="relative font-display text-xl font-extrabold">{t.title}</span>
+                <span className="relative mt-3 flex-1 rounded-2xl bg-white/[.06] px-4 py-3 text-[15px] leading-snug text-foreground/85">{t.example}</span>
+                <span
+                  className="relative mt-4 inline-flex w-fit items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-bold text-ink transition group-hover:gap-2.5"
+                  style={{ background: `hsl(${t.hue} 85% 72%)` }}
+                >
+                  Try it <IconArrow className="h-4 w-4" />
                 </span>
               </Link>
             ))}
