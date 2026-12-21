@@ -6,3 +6,4 @@
 - Paid AI for users stays off (`ZIRA_AI_LIVE=0`) until the owner approves going live.
 - There are no free signup credits: a plan is needed to create anything.
 - Signed-in users always get the studio (sidebar) layout; the public website header/footer is only for signed-out visitors.
+- Items 8–10 of the checklist (fal auto top-up, low-balance alert, owner spending page) were also agreed for launch prep.
