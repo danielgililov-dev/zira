@@ -28,7 +28,7 @@ export default function ExplorePage() {
         <IdeaCarousel />
         <div className="mesh mt-14 rounded-3xl border border-white/10 p-6 md:p-8">
           <h2 className="font-display text-3xl font-extrabold leading-tight md:text-5xl">
-            PROMPTS BUILT TO <span className="text-gradient">GO VIRAL</span>
+            HOW TO <span className="text-gradient">GO VIRAL</span>
           </h2>
           <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {TRICKS.map((t, i) => (
