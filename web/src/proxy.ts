@@ -17,10 +17,13 @@ function crossSiteWrite(request: NextRequest): boolean {
   }
 }
 
-/** Pages that need an account. Tool pages stay public so visitors can look around first, like Tezu. */
-const PRIVATE = ["/creations", "/billing"];
+/**
+ * Pages that need an account. Signed-out visitors are sent to sign up first, then brought back to the page they wanted.
+ * Pricing, the tutorial, contact and legal pages stay public.
+ */
+const PRIVATE = ["/home", "/video", "/character", "/image", "/explore", "/prompt", "/create", "/start", "/creations", "/billing"];
 
-/** Refreshes the Supabase session cookie on every request and sends signed-out visitors of private pages to /login. */
+/** Refreshes the Supabase session cookie on every request and sends signed-out visitors of private pages to sign up (/login). */
 export async function proxy(request: NextRequest) {
   if (crossSiteWrite(request)) {
     return NextResponse.json({ detail: "Request blocked." }, { status: 403 });

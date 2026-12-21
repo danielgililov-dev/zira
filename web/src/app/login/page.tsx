@@ -3,7 +3,7 @@ import { Logo } from "@/components/Logo";
 import { AUTH_ENABLED } from "@/lib/supabase/env";
 import { GoogleButton } from "./GoogleButton";
 
-export const metadata = { title: "Sign in — Zira" };
+export const metadata = { title: "Sign up — Zira" };
 
 export default function LoginPage() {
   return (
@@ -11,8 +11,8 @@ export default function LoginPage() {
       <div className="pointer-events-none absolute left-1/2 top-[-200px] h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-violet/25 blur-[120px]" />
       <div className="relative w-full max-w-sm rounded-3xl border border-line bg-panel p-8 text-center">
         <div className="flex justify-center"><Logo /></div>
-        <h1 className="mt-6 font-display text-2xl font-black">Start creating</h1>
-        <p className="mt-2 text-sm text-muted">Sign in to make characters, images and videos.</p>
+        <h1 className="mt-6 font-display text-2xl font-black">Create your account</h1>
+        <p className="mt-2 text-sm text-muted">Sign up to make cartoon videos, characters and images. Already have an account? The same button signs you in.</p>
         <div className="mt-8">
           {AUTH_ENABLED ? (
             <GoogleButton />
