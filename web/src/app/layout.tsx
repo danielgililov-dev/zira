@@ -54,6 +54,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               <stop offset=".5" stopColor="#f2609e" />
               <stop offset="1" stopColor="#fdb43c" />
             </linearGradient>
+            <linearGradient id="zira-ribbon" x1="8" y1="10" x2="40" y2="38" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stopColor="#8183f4" />
+              <stop offset=".4" stopColor="#c06ee0" />
+              <stop offset=".68" stopColor="#f2609e" />
+              <stop offset="1" stopColor="#fdb43c" />
+            </linearGradient>
             <linearGradient id="coin-g" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0" stopColor="#8183f4" />
               <stop offset=".55" stopColor="#f2609e" />

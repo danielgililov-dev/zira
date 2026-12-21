@@ -134,3 +134,16 @@ details > summary::-webkit-details-marker { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 textarea::placeholder, input::placeholder { color: rgba(161, 161, 173, .75); }
+
+/* ---------------------------------------------------------------- Cinematic hero logo */
+.z-float { animation: z-float 7s ease-in-out infinite; }
+@keyframes z-float {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-12px) rotate(2deg); }
+}
+.z-glow { animation: z-glow 7s ease-in-out infinite; }
+@keyframes z-glow {
+  0%, 100% { opacity: .55; transform: translateX(-50%) scaleX(1); }
+  50% { opacity: .9; transform: translateX(-50%) scaleX(1.12); }
+}
+@media (prefers-reduced-motion: reduce) { .z-float, .z-glow { animation: none; } }
