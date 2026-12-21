@@ -19,6 +19,14 @@ const jakarta = localFont({
   display: "swap",
 });
 
+/** Rounded, playful face for the wordmark and the home headline only. */
+const fredoka = localFont({
+  src: "../fonts/Fredoka-Variable.ttf",
+  weight: "300 700",
+  variable: "--font-fredoka",
+  display: "swap",
+});
+
 const inter = localFont({
   src: [
     { path: "../fonts/Inter_400Regular.ttf", weight: "400", style: "normal" },
@@ -44,7 +52,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const jar = await cookies();
   const signedIn = !AUTH_ENABLED || jar.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
   return (
-    <html lang="en" className={`${jakarta.variable} ${inter.variable} h-full antialiased`}>
+    <html lang="en" className={`${jakarta.variable} ${inter.variable} ${fredoka.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         {/* Shared gradients for the logo and credit coin. Kept outside any hidden element so they always render. */}
         <svg width="0" height="0" className="absolute" aria-hidden>

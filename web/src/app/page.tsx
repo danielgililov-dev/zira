@@ -32,15 +32,14 @@ export default function Home() {
               AI cartoon videos starring your characters
             </div>
             {/* Cinematic wordmark: the 3D ribbon Z floats as the first letter of "Zira". */}
-            <h1 className="relative flex items-end font-display text-[6rem] font-extrabold leading-[.8] tracking-tight md:text-[11rem]" aria-label="Zira">
-              <span className="relative -mr-[.06em] inline-block h-[1.25em] w-[1.25em] shrink-0 self-center">
+            <h1 className="relative flex items-end font-fun text-[6rem] font-bold leading-[.8] md:text-[11rem]" aria-label="Zira">
+              <span className="relative -mr-[.1em] inline-block h-[1.3em] w-[1.3em] shrink-0 self-center">
                 <span className="z-glow pointer-events-none absolute -bottom-[.08em] left-1/2 h-[.22em] w-[1.1em] rounded-[50%] bg-[radial-gradient(closest-side,rgba(253,180,60,.75),rgba(242,96,158,.45),transparent)] blur-[10px]" />
                 {/* eslint-disable-next-line @next/next/no-img-element -- static brand art */}
                 <img
                   src="/brand/z-3d.webp"
                   alt=""
                   className="z-float relative h-full w-full select-none mix-blend-screen"
-                  style={{ maskImage: "radial-gradient(closest-side, #000 78%, transparent)" }}
                   draggable={false}
                 />
               </span>
@@ -48,7 +47,7 @@ export default function Home() {
                 ir<span className="text-gradient">a</span>
               </span>
             </h1>
-            <p className="mt-4 font-display text-2xl font-bold md:text-4xl">
+            <p className="mt-4 font-fun text-3xl font-semibold md:text-5xl">
               Make <span className="text-gradient">cartoon videos</span> with your characters.
             </p>
             <p className="mt-4 max-w-2xl text-lg text-foreground/75">
