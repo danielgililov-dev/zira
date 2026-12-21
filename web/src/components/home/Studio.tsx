@@ -7,10 +7,9 @@ import { AGENT_CREDITS, CHARACTER_CREDITS } from "@/lib/plans";
 import { IconArrow, IconPlay, IconPlus } from "../Icons";
 import { useMe } from "../MeProvider";
 import { FirstRunBanner } from "./CreateHub";
-import { CartoonFace, FACES } from "./CartoonFace";
 
 function Badge({ children }: { children: React.ReactNode }) {
-  return <span className="inline-block rounded-full border border-pink/50 bg-pink/15 px-3 py-1 text-xs font-bold text-pink">{children}</span>;
+  return <span className="inline-block rounded-full border border-pink/60 bg-[#0c0c10]/85 px-3 py-1 text-xs font-bold text-pink backdrop-blur">{children}</span>;
 }
 
 function Card({ href, badge, title, text, cta, art, big = false }: {
@@ -24,7 +23,7 @@ function Card({ href, badge, title, text, cta, art, big = false }: {
       }`}
     >
       <div className="absolute inset-0 -z-10">{art}</div>
-      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0c0c10] via-[#0c0c10]/70 to-transparent" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0c0c10] via-[#0c0c10]/75 via-35% to-transparent to-75%" />
       {badge && <div className="mb-3"><Badge>{badge}</Badge></div>}
       <div className={`font-display font-extrabold leading-[.95] tracking-tight ${big ? "text-5xl md:text-6xl" : "text-3xl"}`}>{title}</div>
       <p className={`mt-3 max-w-sm text-foreground/70 ${big ? "text-lg" : ""}`}>{text}</p>
@@ -35,40 +34,15 @@ function Card({ href, badge, title, text, cta, art, big = false }: {
   );
 }
 
-const Rings = () => (
-  <svg viewBox="0 0 400 260" className="h-full w-full" preserveAspectRatio="xMaxYMin slice" aria-hidden>
-    {Array.from({ length: 9 }, (_, i) => (
-      <circle key={i} cx="330" cy="70" r={18 + i * 26} fill="none" stroke={i % 2 ? "#f2609e" : "#8183f4"} strokeOpacity={0.55 - i * 0.05} strokeWidth="1.5" />
-    ))}
-  </svg>
-);
-
-/** Photo → cartoon. */
-const PhotoToCartoon = () => (
-  <div className="mesh flex h-full items-start justify-end gap-2 p-5">
-    <div className="relative mt-4 h-20 w-14 rotate-[-6deg] overflow-hidden rounded-xl border-4 border-white/90 bg-[linear-gradient(160deg,#7a6a60,#2f2a28)] shadow-2xl">
-      <div className="absolute left-1/2 top-3 h-7 w-7 -translate-x-1/2 rounded-full bg-[#c9a48a]" />
-      <div className="absolute bottom-0 left-1/2 h-7 w-12 -translate-x-1/2 rounded-t-full bg-[#3a4a5e]" />
-    </div>
-    <IconArrow className="mt-10 h-6 w-6 text-pink" />
-    <div className="h-32 w-24 rotate-[4deg] overflow-hidden rounded-2xl border border-white/15 shadow-2xl">
-      <CartoonFace look={FACES[4]} className="h-full w-full" />
-    </div>
-  </div>
-);
-
-const Fan = ({ faces }: { faces: number[] }) => (
-  <div className="flex h-full items-start justify-end gap-0 pr-6 pt-5">
-    {faces.map((f, i) => (
-      <div
-        key={f}
-        className="-ml-6 h-32 w-24 overflow-hidden rounded-2xl border border-white/15 shadow-2xl first:ml-0"
-        style={{ transform: `rotate(${(i - (faces.length - 1) / 2) * 8}deg) translateY(${Math.abs(i - 1) * 10}px)` }}
-      >
-        <CartoonFace look={FACES[f]} className="h-full w-full" />
-      </div>
-    ))}
-  </div>
+/** Card art: a cover image in the top of the card that fades into the card below. */
+const Cover = ({ src, full = false }: { src: string; full?: boolean }) => (
+  // eslint-disable-next-line @next/next/no-img-element -- static art from /public
+  <img
+    src={src}
+    alt=""
+    className={`w-full object-cover object-top ${full ? "h-full" : "h-[78%]"}`}
+    style={full ? undefined : { maskImage: "linear-gradient(to bottom, #000 70%, transparent)" }}
+  />
 );
 
 function useMine(tool: string) {
@@ -102,11 +76,7 @@ export function Studio() {
           title={<>Make a <span className="text-gradient italic">viral</span><br />cartoon</>}
           text="Character → prompt → video. Voices, lip-sync and sound included."
           cta="Open Video generator"
-          art={
-            <div className="grid h-full grid-cols-3">
-              {[0, 1, 2].map((f) => <CartoonFace key={f} look={FACES[f]} className="h-full w-full" />)}
-            </div>
-          }
+          art={<Cover src="/home/hero.webp" full />}
         />
         <Card
           href="/prompt"
@@ -114,7 +84,7 @@ export function Studio() {
           title="Prompt Assistant"
           text="Your idea in any language → a ready prompt, or three story ideas."
           cta="Write a prompt"
-          art={<div className="h-full bg-[radial-gradient(80%_80%_at_85%_20%,rgba(129,131,244,.25),transparent_70%)]"><Rings /></div>}
+          art={<Cover src="/home/prompt.webp" />}
         />
         <Card
           href="/character?from=photo"
@@ -122,21 +92,21 @@ export function Studio() {
           title="Make yourself a cartoon"
           text="Upload a photo and get your cartoon self from every angle."
           cta="Upload a photo"
-          art={<PhotoToCartoon />}
+          art={<Cover src="/home/photo.webp" />}
         />
         <Card
           href="/explore"
           title="Story ideas"
           text="Proven viral stories. Swap in your characters."
           cta="Browse ideas"
-          art={<Fan faces={[3, 1, 2]} />}
+          art={<Cover src="/home/ideas.webp" />}
         />
         <Card
           href="/image"
           title="Create image"
           text="Places, props, covers and first frames."
           cta="Make an image"
-          art={<div className="h-full opacity-90"><CartoonFace look={FACES[3]} className="h-full w-full" /></div>}
+          art={<Cover src="/home/image.webp" />}
         />
       </div>
 
