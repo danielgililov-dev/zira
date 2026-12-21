@@ -108,25 +108,25 @@ export function imageCredits(model: ImageModel, size: ImageSize) {
 
 /**
  * Video models, cheapest first. Every one makes the whole clip in one call: several shots, sound (effects, voices
- * with lip-sync) and your characters from their reference sheets. perSec is fal's rate with sound on, perSecSilent with
- * it off (Seedance costs the same either way).
+ * with lip-sync) and your characters from their reference sheets. Prices are fal's per-second rates with sound on
+ * (every video has sound).
  */
 export const VIDEO_MODELS = {
   kling: {
-    label: "Kling O3", note: "Cheapest · 3–15 s · sound", perSec: 0.112, perSecSilent: 0.084, min: 3, max: 15,
+    label: "Kling O3", note: "Cheapest · 3–15 s · sound", perSec: 0.112, min: 3, max: 15,
     resolution: null, // Kling O3 Standard has one resolution
   },
   klingPro: {
-    label: "Kling O3 Pro", note: "Sharper motion · 3–15 s", perSec: 0.14, perSecSilent: 0.112, min: 3, max: 15, resolution: null,
+    label: "Kling O3 Pro", note: "Sharper motion · 3–15 s", perSec: 0.14, min: 3, max: 15, resolution: null,
   },
   flash480: {
-    label: "Seedance 2.5 Flash", note: "Fast drafts · 480p · 4–30 s", perSec: 0.1345, perSecSilent: 0.1345, min: 4, max: 30, resolution: "480p",
+    label: "Seedance 2.5 Flash", note: "Fast drafts · 480p · 4–30 s", perSec: 0.1345, min: 4, max: 30, resolution: "480p",
   },
   flash720: {
-    label: "Seedance 2.5 Flash HD", note: "Fast · 720p · 4–30 s", perSec: 0.3024, perSecSilent: 0.3024, min: 4, max: 30, resolution: "720p",
+    label: "Seedance 2.5 Flash HD", note: "Fast · 720p · 4–30 s", perSec: 0.3024, min: 4, max: 30, resolution: "720p",
   },
   seedance: {
-    label: "Seedance 2.5", note: "Best quality · 720p · 4–30 s", perSec: 0.473, perSecSilent: 0.473, min: 4, max: 30, resolution: "720p",
+    label: "Seedance 2.5", note: "Best quality · 720p · 4–30 s", perSec: 0.473, min: 4, max: 30, resolution: "720p",
   },
 } as const;
 export type VideoModel = keyof typeof VIDEO_MODELS;
@@ -156,9 +156,8 @@ export const VIDEO_REFS_MAX = 4;
 export const VIDEO_CHARACTERS_MAX = 3;
 export const VIDEO_PROMPT_MAX = 2000;
 
-export function videoCredits(model: VideoModel, seconds: number, sound = true) {
-  const m = VIDEO_MODELS[model];
-  return creditsFor((sound ? m.perSec : m.perSecSilent) * seconds);
+export function videoCredits(model: VideoModel, seconds: number) {
+  return creditsFor(VIDEO_MODELS[model].perSec * seconds);
 }
 export function clampSeconds(model: VideoModel, seconds: number) {
   const m = VIDEO_MODELS[model];

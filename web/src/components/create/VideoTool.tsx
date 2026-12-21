@@ -32,7 +32,6 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
   const [model, setModel] = useState<VideoModel>(DEFAULT_VIDEO_MODEL);
   const [seconds, setSeconds] = useState(10);
   const [aspect, setAspect] = useState<Aspect>("9:16");
-  const [sound, setSound] = useState(true);
   const [refs, setRefs] = useState<PickedRef[]>([]);
   const [view, setView] = useState<View>("latest");
   const [picked, setPicked] = useState<Generation | null>(null);
@@ -41,9 +40,8 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
   const m = VIDEO_MODELS[model];
   const family = familyOf(model);
   const length = clampSeconds(model, seconds);
-  const credits = videoCredits(model, length, sound);
+  const credits = videoCredits(model, length);
   const quality = family.qualities.find((q) => q.model === model)?.label ?? "";
-  const soundCostsMore = m.perSec !== m.perSecSilent;
 
   // Coming from "Use in video" on a character or image: start with it picked (and @mentioned, for a character).
   useEffect(() => {
@@ -68,7 +66,7 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
       tool: "video",
       prompt,
       params: {
-        model, seconds: length, aspect, sound,
+        model, seconds: length, aspect,
         refIds: ids.map((r) => r.refId),
         uploadUrls: uploads.map((r) => r.uploadUrl),
         refNames: [...ids, ...uploads].map((r) => r.name),
@@ -103,7 +101,7 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
             }}
             options={VIDEO_FAMILIES.map((f) => ({
               key: f.key, label: f.label, note: f.note, badge: f.badge,
-              credits: videoCredits(f.qualities[0].model, VIDEO_MODELS[f.qualities[0].model].min, false),
+              credits: videoCredits(f.qualities[0].model, VIDEO_MODELS[f.qualities[0].model].min),
             }))}
           />
 
@@ -141,11 +139,11 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
           <CharacterChips value={refs} onChange={setRefs} max={VIDEO_CHARACTERS_MAX} maxTotal={VIDEO_REFS_MAX} />
           <ImageRefs value={refs} onChange={setRefs} maxTotal={VIDEO_REFS_MAX} label="Your own images" />
 
-          <SettingsSection summary={`${quality} · ${aspect}${sound ? "" : " · no sound"}`}>
+          <SettingsSection summary={`${quality} · ${aspect}`}>
             <div>
               <Label aside="Higher costs more">Quality</Label>
               <Pills
-                options={family.qualities.map((q) => ({ value: q.model as VideoModel, label: q.label, note: <Credits n={videoCredits(q.model, clampSeconds(q.model, seconds), sound)} /> }))}
+                options={family.qualities.map((q) => ({ value: q.model as VideoModel, label: q.label, note: <Credits n={videoCredits(q.model, clampSeconds(q.model, seconds))} /> }))}
                 value={model}
                 onChange={setModel}
               />
@@ -154,15 +152,6 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
               <Label>Shape</Label>
               <Pills options={ASPECTS.map((a) => ({ value: a, label: a, note: SHAPE_NOTES[a] }))} value={aspect} onChange={setAspect} />
             </div>
-            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-[#0c0c10] p-3.5">
-              <input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#8183f4]" />
-              <span>
-                <span className="font-semibold">Voices and sound</span>
-                <span className="block text-sm text-muted">
-                  Dialogue with lip-sync, sound effects and ambience.{soundCostsMore ? " Turning it off costs fewer credits." : ""}
-                </span>
-              </span>
-            </label>
             <p className="text-sm text-muted">Rendering takes a few minutes. You can leave the page; it&apos;ll be waiting in My videos.</p>
           </SettingsSection>
         </FormCard>

@@ -137,7 +137,7 @@ export const falProvider: Provider = {
           prompt: videoPrompt(gen.prompt, (p.refs as VideoRef[] | undefined) ?? []),
           duration: String(p.seconds),
           aspect_ratio: p.aspect,
-          generate_audio: p.sound !== false,
+          generate_audio: true, // every video has voices and sound
           ...(m.resolution ? { resolution: m.resolution } : {}),
           ...(urls.length ? { image_urls: urls } : {}),
         };

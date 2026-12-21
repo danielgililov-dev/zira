@@ -95,15 +95,14 @@ export function checkRequest(body: GenRequest): Checked {
       const model = pick(p.model, Object.keys(VIDEO_MODELS) as (keyof typeof VIDEO_MODELS)[], DEFAULT_VIDEO_MODEL);
       const seconds = clampSeconds(model, Number(p.seconds));
       const aspect = pick(p.aspect, ASPECTS, "9:16");
-      const sound = p.sound !== false;
       const refIds = list(p.refIds, (x) => ID.test(x));
       const uploadUrls = list(p.uploadUrls, isOwnFileUrl);
       if (refIds.length + uploadUrls.length > VIDEO_REFS_MAX) {
         throw new GenError(`A video can use up to ${VIDEO_REFS_MAX} characters and images in total.`);
       }
       return {
-        tool, prompt, name: null, params: { model, seconds, aspect, sound, refIds, uploadUrls },
-        credits: videoCredits(model, seconds, sound), refId: null, uploadUrl: null, refIds, uploadUrls,
+        tool, prompt, name: null, params: { model, seconds, aspect, refIds, uploadUrls },
+        credits: videoCredits(model, seconds), refId: null, uploadUrl: null, refIds, uploadUrls,
         refNames: (Array.isArray(p.refNames) ? p.refNames : []).map((x) => (typeof x === "string" && /^\w{1,40}$/.test(x) ? x : null)),
       };
     }

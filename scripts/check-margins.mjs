@@ -11,10 +11,8 @@ const rows = [
   ...Object.entries(P.IMAGE_MODELS).flatMap(([k, m]) =>
     P.imageSizes(k).map((size) => [`${m.label} ${size}`, P.imageCredits(k, size), P.imageCost(k, size)])),
   ...Object.entries(P.VIDEO_MODELS).flatMap(([k, m]) =>
-    [...new Set([m.min, 5, 10, 15, m.max])].filter((s) => s >= m.min && s <= m.max).flatMap((s) => [
-      [`${m.label} ${s}s`, P.videoCredits(k, s), m.perSec * s],
-      ...(m.perSecSilent !== m.perSec ? [[`${m.label} ${s}s silent`, P.videoCredits(k, s, false), m.perSecSilent * s]] : []),
-    ])),
+    [...new Set([m.min, 5, 10, 15, m.max])].filter((s) => s >= m.min && s <= m.max)
+      .map((s) => [`${m.label} ${s}s`, P.videoCredits(k, s), m.perSec * s])),
   ["Prompt helper message", P.AGENT_CREDITS, P.COSTS.agentMessage],
 ];
 let ok = true;
