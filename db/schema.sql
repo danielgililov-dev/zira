@@ -16,7 +16,7 @@ create table if not exists public.profiles (
   next_plan text,                        -- a downgrade scheduled for the next renewal, and when it happens
   next_plan_at timestamptz,
   monthly_credits integer not null default 0 check (monthly_credits >= 0), -- reset every paid month
-  bonus_credits integer not null default 0 check (bonus_credits >= 0),     -- signup gift, refunds; never expire
+  bonus_credits integer not null default 0 check (bonus_credits >= 0),     -- refunds and admin gifts; never expire
   granted_plan text,                     -- plan whose credits this month's grant was sized for (upgrade top-ups)
   onboarded boolean not null default false,
   created_at timestamptz not null default now()
@@ -64,14 +64,12 @@ alter table public.profiles enable row level security;
 alter table public.credit_ledger enable row level security;
 alter table public.generations enable row level security;
 
--- New sign-ups get a profile and the signup credits.
+-- New sign-ups get an empty profile. There are no free credits: a plan is needed to create anything.
 create or replace function public.zira_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.profiles (id, email, bonus_credits) values (new.id, new.email, 20)
+  insert into public.profiles (id, email, bonus_credits) values (new.id, new.email, 0)
   on conflict (id) do nothing;
-  insert into public.credit_ledger (user_id, delta, reason, ref, balance_after)
-  values (new.id, 20, 'signup', 'signup:' || new.id, 20) on conflict (ref) do nothing;
   return new;
 end $$;
 drop trigger if exists zira_on_auth_user on auth.users;

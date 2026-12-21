@@ -35,7 +35,6 @@ export const PLANS: Plan[] = [
 export const PLAN_BY_KEY: Record<PlanKey, Plan> = Object.fromEntries(PLANS.map((p) => [p.key, p])) as Record<PlanKey, Plan>;
 
 /** Credits every new account starts with. Like Tezu, a plan is still needed before anything is generated. */
-export const SIGNUP_CREDITS = 20;
 
 export const STRIPE_PCT = 0.029;
 export const STRIPE_FIXED = 0.3;

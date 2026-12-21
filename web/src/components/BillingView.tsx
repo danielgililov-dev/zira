@@ -136,9 +136,9 @@ export function BillingView() {
             <div className="mt-1 text-xs text-muted">Refresh every billing month</div>
           </div>
           <div className="rounded-2xl bg-[#1f1f26] p-4">
-            <div className="text-muted">Bonus credits</div>
+            <div className="text-muted">Extra credits</div>
             <div className="mt-1 text-xl font-bold">{me.bonusCredits}</div>
-            <div className="mt-1 text-xs text-muted">Welcome gift and refunds · never expire</div>
+            <div className="mt-1 text-xs text-muted">Refunds for failed videos · never expire</div>
           </div>
         </div>
         {err && <p className="mt-3 text-sm text-amber">{err}</p>}

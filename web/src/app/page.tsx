@@ -5,7 +5,7 @@ import { Gallery } from "@/components/home/Gallery";
 import { HeroStrip, HeroWall } from "@/components/home/HeroWall";
 import { StartCards } from "@/components/home/StartCards";
 import { IconArrow, IconBolt, IconFilm, IconLayers, IconSparkle, IconUser, IconWave } from "@/components/Icons";
-import { PROJECT_CREDITS, PLANS, SIGNUP_CREDITS } from "@/lib/plans";
+import { PROJECT_CREDITS, PLANS } from "@/lib/plans";
 
 const MODELS = ["Seedance 2.5", "Seedance 2.5 Flash", "Kling O3", "Nano Banana Pro", "Claude"];
 
@@ -54,7 +54,7 @@ export default function Home() {
                 Create a character
               </Link>
             </div>
-            <p className="mt-4 text-sm text-muted">Free to start: {SIGNUP_CREDITS} credits when you sign up</p>
+            <p className="mt-4 text-sm text-muted">Plans from ${PLANS[0].monthly}/month · cancel anytime</p>
             <HeroStrip />
             <div className="mt-10 max-w-xs xl:mt-14 text-[11px] font-semibold uppercase leading-6 tracking-[.18em] text-muted/80 md:max-w-none md:whitespace-nowrap md:text-xs md:tracking-[.25em]">
               Powered by {MODELS.join(" · ")}

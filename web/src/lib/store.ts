@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { DATA_DIR } from "./datadir";
-import { SIGNUP_CREDITS, type PlanKey, type ToolKey } from "./plans";
+import type { PlanKey, ToolKey } from "./plans";
 import { SUPABASE_URL } from "./supabase/env";
 
 export interface Profile {
@@ -61,7 +61,7 @@ export interface Spent {
 }
 
 export interface Store {
-  /** Returns the profile, creating it with the signup credits the first time. */
+  /** Returns the profile, creating an empty one (no credits) the first time. */
   profile(id: string, email: string | null): Promise<Profile>;
   profileByCustomer(customerId: string): Promise<Profile | null>;
   updateProfile(id: string, patch: Partial<Omit<Profile, "id" | "monthly_credits" | "bonus_credits">>): Promise<void>;
@@ -89,7 +89,6 @@ class SupabaseStore implements Store {
     if (data) return data as Profile;
     // The sign-up trigger normally creates it; this covers accounts made before the schema was installed.
     await this.db.from("profiles").upsert({ id, email, bonus_credits: 0 }, { onConflict: "id", ignoreDuplicates: true });
-    await this.grant(id, SIGNUP_CREDITS, "bonus", false, "signup", `signup:${id}`);
     const again = await this.db.from("profiles").select("*").eq("id", id).single();
     if (again.error) throw again.error;
     return again.data as Profile;
@@ -197,9 +196,8 @@ class FileStore implements Store {
       const now = new Date().toISOString();
       d.profiles[id] = {
         id, email, plan: null, subscription_status: null, stripe_customer_id: null, stripe_subscription_id: null,
-        current_period_end: null, cancel_at: null, next_plan: null, next_plan_at: null, monthly_credits: 0, bonus_credits: SIGNUP_CREDITS, granted_plan: null, onboarded: false, created_at: now,
+        current_period_end: null, cancel_at: null, next_plan: null, next_plan_at: null, monthly_credits: 0, bonus_credits: 0, granted_plan: null, onboarded: false, created_at: now,
       };
-      d.ledger.push({ user_id: id, delta: SIGNUP_CREDITS, reason: "signup", ref: `signup:${id}`, balance_after: SIGNUP_CREDITS, created_at: now });
     }
     return d.profiles[id];
   }

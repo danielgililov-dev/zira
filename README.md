@@ -42,7 +42,7 @@ A character plus a 5-second Standard video = 36 credits, so Plus covers 33 of th
 - **No paid AI calls** unless `ZIRA_AI_LIVE=1` *and* the key is set. Otherwise a free mock returns labelled previews.
 - Prices are computed on the server; the browser never sends a price.
 - Credits are taken before a job starts and refunded automatically (to the bucket they came from) if it fails.
-- Generating needs an active plan (like Tezu). New accounts get 20 credits to see the balance.
+- Generating needs an active plan (like Tezu). New accounts start with 0 credits.
 - Monthly credits reset each paid month; upgrades top up the difference; downgrade-then-upgrade can't refill.
 - Prompts with sexual content, minors in sexual context, graphic violence or real/famous people are blocked.
 - Finished files are copied to Zira's Supabase Storage so they don't expire at the provider.
