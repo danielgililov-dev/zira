@@ -9,10 +9,10 @@ import { Logo } from "./Logo";
 import { useMe } from "./MeProvider";
 
 export const NAV = [
-  { href: "/video", label: "Video" },
   { href: "/character", label: "Characters" },
-  { href: "/image", label: "Image" },
-  { href: "/explore", label: "Story ideas" },
+  { href: "/prompt", label: "Prompt Assistant" },
+  { href: "/image", label: "Create image" },
+  { href: "/video", label: "Video generator" },
   { href: "/plans", label: "Pricing" },
 ];
 
@@ -115,7 +115,7 @@ export function Header() {
       </nav>
       {menu && (
         <div className="border-t border-white/5 bg-[#0e0e13] px-4 pb-6 pt-2 lg:hidden">
-          {[{ href: "/home", label: "Home" }, ...NAV, { href: "/prompt", label: "Prompt Assistant" }, { href: "/tutorial", label: "Tutorial" }, { href: "/creations", label: "My videos" }, { href: "/billing", label: "Plan & credits" }].map((n) => (
+          {[{ href: "/home", label: "Home" }, ...NAV, { href: "/explore", label: "Story ideas" }, { href: "/tutorial", label: "Tutorial" }, { href: "/creations", label: "My videos" }, { href: "/billing", label: "Plan & credits" }].map((n) => (
             <Link key={n.href} href={n.href} className="block border-b border-white/5 py-3.5 font-display text-lg font-bold">
               {n.label}
             </Link>
