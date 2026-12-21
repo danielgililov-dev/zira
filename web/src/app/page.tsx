@@ -52,7 +52,7 @@ export default function Home() {
                 <span key={m} className="font-semibold">{m}</span>
               ))}
             </div>
-            <Link href="/create" className="mt-8 flex items-center gap-2 rounded-2xl border border-line px-6 py-3 font-display text-lg font-bold hover:bg-white/5">
+            <Link href="/home" className="mt-8 flex items-center gap-2 rounded-2xl border border-line px-6 py-3 font-display text-lg font-bold hover:bg-white/5">
               Start creating <IconArrow />
             </Link>
           </div>

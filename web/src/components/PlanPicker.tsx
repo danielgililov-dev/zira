@@ -53,7 +53,7 @@ export function PlanPicker({ onBack, compact = false }: { onBack?: () => void; c
     }
     setBusy(true);
     try {
-      const { url } = await post<{ url: string }>("/api/billing/checkout", { plan: chosen, next: window.location.pathname === "/plans" ? "/create" : window.location.pathname });
+      const { url } = await post<{ url: string }>("/api/billing/checkout", { plan: chosen, next: window.location.pathname === "/plans" ? "/home" : window.location.pathname });
       window.location.href = url;
     } catch (e) {
       setErr((e as Error).message);
@@ -151,7 +151,7 @@ export function PlanPicker({ onBack, compact = false }: { onBack?: () => void; c
       <p className="mt-3 text-center text-sm text-muted">Billed monthly. Renews until cancelled. Tax shown at checkout.</p>
       {!compact && (
         <div className="mt-5 flex justify-between px-4 font-semibold">
-          {onBack ? <button onClick={onBack}>Back</button> : <Link href="/create">Back</Link>}
+          {onBack ? <button onClick={onBack}>Back</button> : <Link href="/home">Back</Link>}
           <Link href="/plans#compare">Compare plans</Link>
         </div>
       )}

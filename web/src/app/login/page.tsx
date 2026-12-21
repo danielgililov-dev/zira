@@ -21,7 +21,7 @@ export default function LoginPage() {
           ) : (
             <div className="rounded-xl border border-amber-300/30 bg-amber-300/10 p-4 text-left text-sm text-amber-200">
               Sign-in isn&apos;t configured yet (no Supabase keys), so the app runs as a single local user.
-              <Link href="/create" className="mt-3 block font-semibold text-brand">Open the app →</Link>
+              <Link href="/home" className="mt-3 block font-semibold text-brand">Open the app →</Link>
             </div>
           )}
         </div>

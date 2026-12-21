@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServer } from "@/lib/supabase/server";
 
 function safeNext(n: string | null) {
-  return n && n.startsWith("/") && !n.startsWith("//") ? n : "/create";
+  return n && n.startsWith("/") && !n.startsWith("//") ? n : "/home";
 }
 
 export async function GET(req: NextRequest) {

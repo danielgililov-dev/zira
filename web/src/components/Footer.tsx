@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useInApp } from "./AppShell";
 import { Logo } from "./Logo";
 
 const COLS: { title: string; links: [string, string][] }[] = [
@@ -9,6 +12,8 @@ const COLS: { title: string; links: [string, string][] }[] = [
 ];
 
 export function Footer() {
+  const inApp = useInApp();
+  if (inApp) return null;
   return (
     <footer className="border-t border-white/10 bg-[#0e0e13] pb-24 lg:pb-0">
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 sm:grid-cols-2 lg:grid-cols-5">

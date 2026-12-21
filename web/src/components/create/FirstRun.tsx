@@ -49,7 +49,7 @@ export function FirstRun() {
               </span>
             ))}
           </div>
-          <button onClick={() => finish("/create")} className="font-semibold">Skip</button>
+          <button onClick={() => finish("/home")} className="font-semibold">Skip</button>
         </div>
         <h1 className="mt-6 font-display text-3xl font-extrabold">
           {step === 0 ? "Describe your character." : step === 1 ? "Now make them move." : "Save your video."}

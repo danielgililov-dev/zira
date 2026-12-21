@@ -10,8 +10,8 @@ export function GoogleButton() {
     setBusy(true);
     setErr(null);
     const params = new URLSearchParams(window.location.search);
-    const raw = params.get("next") ?? "/create";
-    const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/create";
+    const raw = params.get("next") ?? "/home";
+    const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/home";
     const { error } = await createSupabaseBrowser().auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },

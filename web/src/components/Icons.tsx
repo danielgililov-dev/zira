@@ -35,13 +35,6 @@ export const IconWave = ({ className }: P) => (<svg {...base(className)}><path d
 /** The credit coin used on the balance pill and price tags. */
 export const Coin = ({ className = "h-5 w-5" }: P) => (
   <svg viewBox="0 0 24 24" className={className} aria-hidden>
-    <defs>
-      <linearGradient id="coin-g" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#8183f4" />
-        <stop offset=".55" stopColor="#f2609e" />
-        <stop offset="1" stopColor="#fdb43c" />
-      </linearGradient>
-    </defs>
     <circle cx="12" cy="12" r="10.5" fill="url(#coin-g)" />
     <path d="M12 6.5 13.3 10.7 17.5 12 13.3 13.3 12 17.5 10.7 13.3 6.5 12 10.7 10.7z" fill="#111" />
   </svg>

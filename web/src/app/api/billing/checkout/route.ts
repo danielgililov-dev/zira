@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as { plan?: string; next?: string };
   const plan = body.plan as PlanKey;
   if (!PLAN_BY_KEY[plan]) return NextResponse.json({ detail: "Unknown plan." }, { status: 400 });
-  const next = typeof body.next === "string" && body.next.startsWith("/") && !body.next.startsWith("//") ? body.next : "/create";
+  const next = typeof body.next === "string" && body.next.startsWith("/") && !body.next.startsWith("//") ? body.next : "/home";
 
   const store = getStore();
   const p = await loadProfile(user);

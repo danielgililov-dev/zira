@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Coin, IconMenu, IconUser, IconX } from "./Icons";
+import { useInApp } from "./AppShell";
 import { Logo } from "./Logo";
 import { useMe } from "./MeProvider";
 
@@ -15,7 +16,7 @@ export const NAV = [
   { href: "/plans", label: "Pricing" },
 ];
 
-function CreditsPill() {
+export function CreditsPill() {
   const { me, openPlans } = useMe();
   const router = useRouter();
   if (!me) return <div className="h-11 w-24 animate-pulse rounded-full bg-panel" />;
@@ -36,7 +37,7 @@ function CreditsPill() {
   );
 }
 
-function AccountButton() {
+export function AccountButton() {
   const { me } = useMe();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -87,13 +88,14 @@ function AccountButton() {
 
 export function Header() {
   const [menu, setMenu] = useState(false);
+  const inApp = useInApp();
   const pathname = usePathname();
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- close the menu after navigating
     setMenu(false);
   }, [pathname]);
   return (
-    <header className="sticky top-0 z-40 border-b border-white/5 bg-[#0e0e13]/85 backdrop-blur-md">
+    <header className={`sticky top-0 z-40 ${inApp ? "lg:hidden" : ""} border-b border-white/5 bg-[#0e0e13]/85 backdrop-blur-md`}>
       <nav className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-3 px-4 md:px-8">
         <Logo />
         <div className="hidden items-center gap-7 text-[15px] text-foreground/85 lg:flex">
@@ -113,7 +115,7 @@ export function Header() {
       </nav>
       {menu && (
         <div className="border-t border-white/5 bg-[#0e0e13] px-4 pb-6 pt-2 lg:hidden">
-          {[...NAV, { href: "/tutorial", label: "Tutorial" }, { href: "/creations", label: "My creations" }, { href: "/billing", label: "Plan & credits" }].map((n) => (
+          {[{ href: "/home", label: "Home" }, ...NAV, { href: "/prompt", label: "Prompt Assistant" }, { href: "/tutorial", label: "Tutorial" }, { href: "/creations", label: "My videos" }, { href: "/billing", label: "Plan & credits" }].map((n) => (
             <Link key={n.href} href={n.href} className="block border-b border-white/5 py-3.5 font-display text-lg font-bold">
               {n.label}
             </Link>

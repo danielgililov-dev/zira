@@ -12,7 +12,7 @@ const MODELS = [
   { name: VIDEO_MODELS.seedance.label, use: `Video: ${VIDEO_MODELS.seedance.note}, voices and lip-sync`, href: "/video" },
   { name: VIDEO_MODELS.flash480.label, use: `Video: ${VIDEO_MODELS.flash480.note}, cheaper`, href: "/video" },
   { name: VIDEO_MODELS.kling.label, use: `Video: ${VIDEO_MODELS.kling.note}`, href: "/video" },
-  { name: "Claude", use: "Prompt helper: ideas and better prompts", href: "/create" },
+  { name: "Claude", use: "Prompt Assistant: ideas and ready-to-use prompts", href: "/prompt" },
 ];
 
 export default function ExplorePage() {

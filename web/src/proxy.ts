@@ -26,6 +26,15 @@ export async function proxy(request: NextRequest) {
     return NextResponse.json({ detail: "Request blocked." }, { status: 403 });
   }
   if (!AUTH_ENABLED) return NextResponse.next();
+  const path = request.nextUrl.pathname;
+  // A sign-in link that came back to the home page instead of /auth/callback: finish signing in there.
+  const code = request.nextUrl.searchParams.get("code");
+  if (path === "/" && code) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/callback";
+    url.search = `?code=${encodeURIComponent(code)}&next=/home`;
+    return NextResponse.redirect(url);
+  }
   let response = NextResponse.next({ request });
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_KEY, {
     cookies: {
@@ -41,10 +50,17 @@ export async function proxy(request: NextRequest) {
     },
   });
   const { data } = await supabase.auth.getClaims();
-  if (!data?.claims && PRIVATE.some((p) => request.nextUrl.pathname.startsWith(p))) {
+  if (!data?.claims && PRIVATE.some((p) => path.startsWith(p))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = `?next=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`;
+    return NextResponse.redirect(url);
+  }
+  // Signed in: the studio is home. The landing page stays at /?about for anyone who wants it.
+  if (data?.claims && path === "/" && !request.nextUrl.searchParams.has("about")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/home";
+    url.search = "";
     return NextResponse.redirect(url);
   }
   return response;

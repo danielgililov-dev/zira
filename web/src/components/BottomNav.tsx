@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { IconCompass, IconFilm, IconHome, IconImage, IconUser } from "./Icons";
 
 const ITEMS = [
-  { href: "/create", label: "Home", Icon: IconHome },
+  { href: "/home", label: "Home", Icon: IconHome },
   { href: "/character", label: "Characters", Icon: IconUser },
   { href: "/video", label: "Video", Icon: IconFilm, center: true },
   { href: "/image", label: "Image", Icon: IconImage },
@@ -19,7 +19,7 @@ export function BottomNav() {
     <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0e0e13]/95 backdrop-blur-md lg:hidden">
       <div className="mx-auto grid max-w-lg grid-cols-5 items-end px-2 pt-2">
         {ITEMS.map(({ href, label, Icon, center }) => {
-          const active = pathname === href || (href === "/create" && pathname === "/");
+          const active = pathname === href || (href === "/home" && pathname === "/create");
           return (
             <Link key={href} href={href} className="flex flex-col items-center gap-1 pb-2 text-[12px] font-semibold">
               {center ? (

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { AppShell } from "@/components/AppShell";
 import { BottomNav } from "@/components/BottomNav";
 import { Header } from "@/components/Header";
 import { MeProvider } from "@/components/MeProvider";
@@ -40,9 +41,24 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${jakarta.variable} ${inter.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
+        {/* Shared gradients for the logo and credit coin. Kept outside any hidden element so they always render. */}
+        <svg width="0" height="0" className="absolute" aria-hidden>
+          <defs>
+            <linearGradient id="zira-g" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#8183f4" />
+              <stop offset=".5" stopColor="#f2609e" />
+              <stop offset="1" stopColor="#fdb43c" />
+            </linearGradient>
+            <linearGradient id="coin-g" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#8183f4" />
+              <stop offset=".55" stopColor="#f2609e" />
+              <stop offset="1" stopColor="#fdb43c" />
+            </linearGradient>
+          </defs>
+        </svg>
         <MeProvider>
           <Header />
-          {children}
+          <AppShell>{children}</AppShell>
           <BottomNav />
           <PlanSheet />
         </MeProvider>
