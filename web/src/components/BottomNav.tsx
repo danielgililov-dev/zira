@@ -9,7 +9,7 @@ const ITEMS = [
   { href: "/character", label: "Characters", Icon: IconUser },
   { href: "/video", label: "Video", Icon: IconFilm, center: true },
   { href: "/image", label: "Image", Icon: IconImage },
-  { href: "/explore", label: "Explore", Icon: IconCompass },
+  { href: "/explore", label: "Ideas", Icon: IconCompass },
 ];
 
 /** Phone-only tab bar, like an app. */

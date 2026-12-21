@@ -12,7 +12,7 @@ export const NAV = [
   { href: "/video", label: "Video" },
   { href: "/character", label: "Characters" },
   { href: "/image", label: "Image" },
-  { href: "/explore", label: "Explore" },
+  { href: "/explore", label: "Story ideas" },
   { href: "/plans", label: "Pricing" },
 ];
 

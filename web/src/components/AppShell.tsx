@@ -8,7 +8,7 @@ import { Logo } from "./Logo";
 import { useMe } from "./MeProvider";
 
 /** Pages that are part of the studio (signed-in app): they get the sidebar instead of the website header and footer. */
-const APP = ["/home", "/video", "/character", "/image", "/prompt", "/creations", "/billing", "/start"];
+const APP = ["/home", "/video", "/character", "/image", "/prompt", "/creations", "/billing", "/start", "/explore"];
 
 export function useInApp() {
   const path = usePathname();

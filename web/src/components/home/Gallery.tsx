@@ -5,13 +5,39 @@ import { useRef } from "react";
 import { IconArrow, IconPlay } from "../Icons";
 
 /** Example ideas. Swap in real Zira-made videos once generation is live (put files in public/examples). */
-const EXAMPLES = [
-  { title: "The pizza surprise", prompt: '@Me opens a pizza box, freezes, and their jaw drops. Close-up: "Who ate my pizza?!"', h: 15 },
-  { title: "Birthday chaos", prompt: "A chef blows out 40 candles and sets off the smoke alarm", h: 330 },
-  { title: "First supercar", prompt: "A skater sees a green supercar get a foam car wash, then grins", h: 140 },
-  { title: "Grandma reviews", prompt: "Grandma tries an energy drink for the first time and reviews it", h: 270 },
-  { title: "Podcast cold open", prompt: "Two characters argue about pineapple pizza in a neon studio", h: 200 },
+export const EXAMPLES = [
+  { title: "The pizza surprise", tag: "Comedy", prompt: '@Me opens a pizza box, freezes, and their jaw drops. Close-up: "Who ate my pizza?!" Cut to the dog licking its lips.', h: 15 },
+  { title: "Grandma reviews", tag: "Comedy", prompt: 'Grandma tries an energy drink for the first time, eyes go huge, and she sprints laps around the kitchen. Close-up: "Ten out of ten!"', h: 270 },
+  { title: "Birthday chaos", tag: "Family", prompt: "@Me blows out 40 candles on a huge cake, the smoke alarm goes off, and everyone at the party screams and laughs.", h: 330 },
+  { title: "Last-second goal", tag: "Sports", prompt: "@Me dribbles past three defenders in a packed stadium, slow-motion kick, the ball hits the net and the crowd roars.", h: 120 },
+  { title: "First supercar", tag: "Dream", prompt: 'A skater sees a green supercar get a foam car wash, then the owner tosses him the keys. Close-up: "Wait... for real?!"', h: 140 },
+  { title: "Teacher caught me", tag: "School", prompt: '@Me is secretly eating chips in class. The teacher slowly turns around. Close-up: "Is that... a crunch I heard?"', h: 40 },
+  { title: "Podcast cold open", tag: "Talk", prompt: "Two characters argue about pineapple on pizza in a neon podcast studio until one throws a slice at the mic.", h: 200 },
+  { title: "Glow-up", tag: "Trend", prompt: "@Me walks into school in an old hoodie, spins, and the outfit transforms into a sparkling designer look as everyone gasps.", h: 300 },
 ];
+
+/** All ideas as a grid (the Story ideas page). */
+export function IdeaGrid() {
+  return (
+    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+      {EXAMPLES.map((e) => (
+        <Link
+          key={e.title}
+          href={`/video?prompt=${encodeURIComponent(e.prompt)}`}
+          className="group relative flex aspect-[3/4] flex-col justify-end overflow-hidden rounded-[28px] border border-white/10 p-5 transition hover:-translate-y-0.5 hover:border-pink/40"
+          style={{ background: `radial-gradient(120% 80% at 30% 15%, hsl(${e.h} 70% 55% / .8), hsl(${(e.h + 60) % 360} 60% 16%) 72%)` }}
+        >
+          <span className="absolute left-4 top-4 rounded-full border border-white/20 bg-black/50 px-3 py-1 text-xs font-bold backdrop-blur">{e.tag}</span>
+          <div className="font-display text-xl font-extrabold md:text-2xl">{e.title}</div>
+          <p className="mt-1 line-clamp-3 text-sm text-foreground/75">{e.prompt}</p>
+          <span className="mt-3 inline-flex w-fit items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-sm font-bold text-ink">
+            Use this idea <IconArrow className="h-4 w-4 transition group-hover:translate-x-0.5" />
+          </span>
+        </Link>
+      ))}
+    </div>
+  );
+}
 
 export function Gallery() {
   const row = useRef<HTMLDivElement>(null);
