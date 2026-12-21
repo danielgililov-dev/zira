@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { ApiError, post } from "@/lib/client";
 import type { AgentReply, AgentTurn } from "@/lib/ai/agent";
+import type { Brief } from "@/lib/brief";
 import { useMe } from "../MeProvider";
 
 export function useAgent() {
@@ -13,7 +14,7 @@ export function useAgent() {
   const [error, setError] = useState<string | null>(null);
 
   const ask = useCallback(
-    async (message: string, mode: "agent" | "image" | "video", history: AgentTurn[] = []): Promise<AgentReply | null> => {
+    async (message: string, mode: "agent" | "image" | "video", history: AgentTurn[] = [], brief?: Brief): Promise<AgentReply | null> => {
       setError(null);
       if (me && !me.signedIn) {
         router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`);
@@ -21,7 +22,7 @@ export function useAgent() {
       }
       setBusy(true);
       try {
-        const r = await post<AgentReply>("/api/agent", { message, mode, history });
+        const r = await post<AgentReply>("/api/agent", { message, mode, history, brief });
         refresh();
         return r;
       } catch (e) {

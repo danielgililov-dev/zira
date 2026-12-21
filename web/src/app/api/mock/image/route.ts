@@ -28,7 +28,7 @@ export function GET(req: NextRequest) {
   const tool = q.get("tool") ?? "image";
   const label = esc((q.get("label") ?? "").slice(0, 40));
   const aspect = q.get("aspect") ?? "";
-  const [w, h] = tool === "character" ? [1600, 900] : aspect === "1:1" ? [1024, 1024] : aspect === "16:9" ? [1600, 900] : [900, 1600];
+  const [w, h] = tool === "character" ? [1600, 900] : aspect === "1:1" ? [1024, 1024] : aspect === "4:5" ? [1024, 1280] : aspect === "16:9" ? [1600, 900] : [900, 1600];
   const hue = seed % 360;
   const c1 = `hsl(${hue} 70% 62%)`;
   const c2 = `hsl(${(hue + 60) % 360} 75% 60%)`;

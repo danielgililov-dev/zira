@@ -2,7 +2,7 @@ import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { DATA_DIR } from "../datadir";
-import { VIDEO_MODELS, type VideoModel } from "../plans";
+import { IMAGE_MODELS, VIDEO_MODELS, type ImageModel, type ImageSize, type VideoModel } from "../plans";
 import { characterSheetPrompt, imagePrompt, photoCharacterPrompt, videoPrompt, type CharacterBase, type Age, type VideoRef } from "./prompts";
 import type { Provider, StepResult } from "./types";
 
@@ -20,9 +20,23 @@ export const FAL_MODELS = {
   imageWithRef: process.env.FAL_MODEL_IMAGE_EDIT || "fal-ai/nano-banana-2/edit",
 } as const;
 
+/** Each image model: the endpoint without references, and the one that edits / uses them. */
+export const FAL_IMAGE: Record<ImageModel, { text: string; refs: string }> = {
+  nb2: { text: FAL_MODELS.image, refs: FAL_MODELS.imageWithRef },
+  nbpro: { text: "fal-ai/nano-banana-pro", refs: "fal-ai/nano-banana-pro/edit" },
+  seedream: { text: "fal-ai/bytedance/seedream/v4.5/text-to-image", refs: "fal-ai/bytedance/seedream/v4.5/edit" },
+};
+
+/** Seedream takes pixel sizes (each side 1920–4096, or 2560×1440 to 4096×4096 pixels in total). */
+const SEEDREAM_SIZES: Record<string, Record<string, { width: number; height: number }>> = {
+  "2K": { "9:16": { width: 1440, height: 2560 }, "4:5": { width: 1728, height: 2160 }, "1:1": { width: 2048, height: 2048 }, "16:9": { width: 2560, height: 1440 } },
+  "4K": { "9:16": { width: 2304, height: 4096 }, "4:5": { width: 3264, height: 4080 }, "1:1": { width: 4096, height: 4096 }, "16:9": { width: 4096, height: 2304 } },
+};
+
 /** Each video model: the endpoint with references (characters / images) and the one without. */
 export const FAL_VIDEO: Record<VideoModel, { refs: string; text: string }> = {
   kling: { refs: "fal-ai/kling-video/o3/standard/reference-to-video", text: "fal-ai/kling-video/o3/standard/text-to-video" },
+  klingPro: { refs: "fal-ai/kling-video/o3/pro/reference-to-video", text: "fal-ai/kling-video/o3/pro/text-to-video" },
   flash480: { refs: "bytedance/seedance-2.5/flash/reference-to-video", text: "bytedance/seedance-2.5/flash/text-to-video" },
   flash720: { refs: "bytedance/seedance-2.5/flash/reference-to-video", text: "bytedance/seedance-2.5/flash/text-to-video" },
   seedance: { refs: "bytedance/seedance-2.5/reference-to-video", text: "bytedance/seedance-2.5/text-to-video" },
@@ -101,10 +115,18 @@ export const falProvider: Provider = {
           input = { prompt: characterSheetPrompt(gen.prompt, p.base as CharacterBase, (p.age as Age) ?? "auto"), aspect_ratio: "16:9", resolution: "1K", num_images: 1 };
         }
         break;
-      case "image":
-        model = ref ? FAL_MODELS.imageWithRef : FAL_MODELS.image;
-        input = { prompt: imagePrompt(gen.prompt, Boolean(ref)), aspect_ratio: p.aspect, resolution: "1K", num_images: 1, ...(ref ? { image_urls: [ref] } : {}) };
+      case "image": {
+        const key = (p.model as ImageModel) in IMAGE_MODELS ? (p.model as ImageModel) : "nb2";
+        const size = (p.size as ImageSize) ?? "1K";
+        // Old jobs had one reference (referenceUrl); new ones send a list.
+        const urls = await Promise.all((referenceUrls.length ? referenceUrls : ref ? [referenceUrl!] : []).map(publicUrl));
+        model = urls.length ? FAL_IMAGE[key].refs : FAL_IMAGE[key].text;
+        const shape = key === "seedream"
+          ? { image_size: SEEDREAM_SIZES[size]?.[String(p.aspect)] ?? SEEDREAM_SIZES["2K"]["9:16"] }
+          : { aspect_ratio: p.aspect, resolution: size };
+        input = { prompt: imagePrompt(gen.prompt, urls.length > 0), ...shape, num_images: 1, ...(urls.length ? { image_urls: urls } : {}) };
         break;
+      }
       case "video": {
         const key = p.model as VideoModel;
         const m = VIDEO_MODELS[key];
@@ -115,7 +137,7 @@ export const falProvider: Provider = {
           prompt: videoPrompt(gen.prompt, (p.refs as VideoRef[] | undefined) ?? []),
           duration: String(p.seconds),
           aspect_ratio: p.aspect,
-          generate_audio: true,
+          generate_audio: p.sound !== false,
           ...(m.resolution ? { resolution: m.resolution } : {}),
           ...(urls.length ? { image_urls: urls } : {}),
         };

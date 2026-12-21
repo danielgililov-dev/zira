@@ -1,6 +1,8 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { paidAiAllowed } from "./index";
+import { BRIEF_MOODS, type Brief } from "../brief";
+export { readBrief } from "../brief";
 
 /**
  * The prompt helper ("Agent"): turns a rough idea into a ready-to-use prompt for the image or video tools.
@@ -16,13 +18,30 @@ export interface AgentReply {
   reply: string;
   prompt: string | null; // a ready-to-use prompt the UI can send to a tool
   target: "image" | "video" | null;
+  ideas?: string[]; // story ideas, when asked for them
+}
+
+const SHAPE_WORDS: Record<Brief["shape"], string> = { "9:16": "vertical 9:16", "1:1": "square 1:1", "16:9": "wide 16:9" };
+
+/** Turns the form into the instruction sent with the user's idea. */
+function briefText(b: Brief) {
+  const mood = BRIEF_MOODS[b.mood].toLowerCase();
+  if (b.kind === "ideas") {
+    return `Give exactly 3 different ${mood} story ideas for short cartoon videos based on the idea below. Put each on its own line ` +
+      `starting with "IDEA:" (one or two sentences each). No PROMPT line.`;
+  }
+  if (b.kind === "image") {
+    return `Write one ${mood} image prompt for a ${SHAPE_WORDS[b.shape]} cartoon still, based on the idea below.`;
+  }
+  return `Write one ${mood} video prompt for a ${b.seconds}-second ${SHAPE_WORDS[b.shape]} cartoon video with ${b.scenes} ` +
+    `scene${b.scenes > 1 ? "s" : ""} (camera cuts between them), based on the idea below.`;
 }
 
 const SYSTEM = `You are Zira's prompt helper. Zira makes 3D cartoon characters, cartoon images and short animated cartoon videos
 with voices, lip-sync and sound. Users @mention their characters (for example @Nate) in video prompts; keep any @mentions they used.
 Help the user turn an idea into one strong prompt. Keep replies short and friendly (at most 3 sentences before the prompt).
 When you suggest a prompt, put it on its own line starting with "PROMPT:" and nothing after it. A prompt describes subject,
-action, setting, lighting, camera and mood in one paragraph under 400 characters.
+action, setting, lighting, camera and mood in one paragraph under 900 characters.
 For video prompts, describe 2–4 short shots with camera cuts, the action, and dialogue in quotes. For image prompts, describe one still scene.
 Never write prompts depicting celebrities or public figures, minors in any
 suggestive context, sexual content, or graphic violence; offer an original character instead.`;
@@ -33,12 +52,16 @@ export function agentLive() {
 
 function parse(text: string, mode: AgentMode): AgentReply {
   const m = /^\s*PROMPT:\s*(.+)$/im.exec(text);
-  const prompt = m ? m[1].trim().slice(0, 500) : null;
-  const reply = text.replace(/^\s*PROMPT:.*$/im, "").trim();
-  return { reply: reply || "Here's a prompt you can use:", prompt, target: mode === "image" ? "image" : prompt ? "video" : null };
+  const prompt = m ? m[1].trim().slice(0, 1200) : null;
+  const ideas = [...text.matchAll(/^\s*IDEA:\s*(.+)$/gim)].map((x) => x[1].trim().slice(0, 400)).slice(0, 3);
+  const reply = text.replace(/^\s*(PROMPT|IDEA):.*$/gim, "").trim();
+  return {
+    reply: reply || (ideas.length ? "Here are three ideas:" : "Here's a prompt you can use:"),
+    prompt, target: mode === "image" ? "image" : prompt ? "video" : null, ...(ideas.length ? { ideas } : {}),
+  };
 }
 
-async function live(message: string, history: AgentTurn[], mode: AgentMode): Promise<AgentReply> {
+async function live(message: string, history: AgentTurn[], mode: AgentMode, brief: Brief | null): Promise<AgentReply> {
   const client = new Anthropic();
   const recent = history.slice(-6).map((t) => ({ role: t.role, content: t.content.slice(0, 1500) }));
   const response = await client.beta.messages.create({
@@ -48,7 +71,7 @@ async function live(message: string, history: AgentTurn[], mode: AgentMode): Pro
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     system: `${SYSTEM}\nThe user is on the ${mode === "agent" ? "general" : mode} tab.`,
-    messages: [...recent, { role: "user", content: message.slice(0, 1500) }],
+    messages: [...recent, { role: "user", content: brief ? `${briefText(brief)}\n\nIdea: ${message.slice(0, 1500)}` : message.slice(0, 1500) }],
   });
   if (response.stop_reason === "refusal") {
     return { reply: "I can't help with that one. Try an original character or scene instead.", prompt: null, target: null };
@@ -57,9 +80,37 @@ async function live(message: string, history: AgentTurn[], mode: AgentMode): Pro
   return parse(text, mode);
 }
 
+const MOCK_TONE: Record<Brief["mood"], string> = {
+  funny: "big comic reactions, bouncy timing and a silly twist at the end",
+  cinematic: "sweeping camera moves, dramatic lighting and a slow push-in on the hero",
+  emotional: "soft warm light, quiet close-ups and a heartfelt moment",
+  epic: "huge scale, fast cuts, wind and a triumphant final shot",
+};
+
 /** Free helper for development: polishes the idea with a fixed template. */
-function mock(message: string, mode: AgentMode): AgentReply {
+function mock(message: string, mode: AgentMode, brief: Brief | null): AgentReply {
   const idea = message.trim().replace(/[.!?]+$/, "");
+  const note = "(Free practice helper: the real AI helper switches on after approval.)";
+  if (brief?.kind === "ideas") {
+    return {
+      reply: `${note} Three ways to take it:`, prompt: null, target: null,
+      ideas: [
+        `${idea}, but everything that can go wrong does, one disaster after another.`,
+        `${idea}, told from the point of view of the smallest character in the room.`,
+        `${idea}, and it turns out to be a dream until the very last second.`,
+      ],
+    };
+  }
+  if (brief) {
+    const shots = brief.kind === "video" && brief.scenes > 1
+      ? ` ${brief.scenes} shots: an establishing wide shot, ${brief.scenes > 2 ? "a close-up of the reaction, " : ""}then the payoff.`
+      : "";
+    return {
+      reply: `${note} Here's your prompt:`,
+      prompt: `${idea}. ${MOCK_TONE[brief.mood]}.${shots} ${SHAPE_WORDS[brief.shape]} framing${brief.kind === "video" ? `, about ${brief.seconds} seconds` : ""}.`,
+      target: brief.kind === "image" ? "image" : "video",
+    };
+  }
   const prompt =
     mode === "image"
       ? `${idea}, detailed original character, expressive face, soft cinematic lighting, shallow depth of field, rich colours, high detail`
@@ -71,6 +122,6 @@ function mock(message: string, mode: AgentMode): AgentReply {
   };
 }
 
-export async function askAgent(message: string, history: AgentTurn[], mode: AgentMode): Promise<AgentReply> {
-  return agentLive() ? live(message, history, mode) : mock(message, mode);
+export async function askAgent(message: string, history: AgentTurn[], mode: AgentMode, brief: Brief | null = null): Promise<AgentReply> {
+  return agentLive() ? live(message, history, mode, brief) : mock(message, mode, brief);
 }

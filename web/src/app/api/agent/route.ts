@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { checkAccess, loadProfile } from "@/lib/account";
 import { refund } from "@/lib/generate";
-import { askAgent, type AgentMode, type AgentTurn } from "@/lib/ai/agent";
+import { askAgent, readBrief, type AgentMode, type AgentTurn } from "@/lib/ai/agent";
 import { AGENT_CREDITS } from "@/lib/plans";
 import { checkPrompt } from "@/lib/safety";
 import { isOwner, getSessionUser } from "@/lib/session";
@@ -10,12 +10,13 @@ import { getStore } from "@/lib/store";
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ detail: "Please sign in.", code: "signin" }, { status: 401 });
-  const body = (await req.json().catch(() => ({}))) as { message?: string; history?: AgentTurn[]; mode?: AgentMode };
+  const body = (await req.json().catch(() => ({}))) as { message?: string; history?: AgentTurn[]; mode?: AgentMode; brief?: unknown };
   const message = String(body.message ?? "").trim().slice(0, 1500);
   if (!message) return NextResponse.json({ detail: "Type an idea first." }, { status: 400 });
   const blocked = checkPrompt(message);
   if (blocked) return NextResponse.json({ detail: blocked, code: "blocked" }, { status: 400 });
-  const mode: AgentMode = body.mode === "image" || body.mode === "video" ? body.mode : "agent";
+  const brief = readBrief(body.brief);
+  const mode: AgentMode = brief ? (brief.kind === "ideas" ? "agent" : brief.kind) : body.mode === "image" || body.mode === "video" ? body.mode : "agent";
   const history = (Array.isArray(body.history) ? body.history : [])
     .filter((t) => (t.role === "user" || t.role === "assistant") && typeof t.content === "string")
     .slice(-6);
@@ -30,7 +31,7 @@ export async function POST(req: NextRequest) {
     );
   }
   const charge = isOwner(user) ? 0 : AGENT_CREDITS;
-  const gen = await store.createGeneration({ user_id: user.id, tool: "agent", prompt: message, params: { mode }, credits: charge, provider: "agent" });
+  const gen = await store.createGeneration({ user_id: user.id, tool: "agent", prompt: message, params: { mode, ...(brief ? { brief } : {}) }, credits: charge, provider: "agent" });
   if (charge) {
     const spent = await store.spend(user.id, charge, "generation:agent", `gen:${gen.id}`);
     if (spent.balance < 0) {
@@ -40,8 +41,8 @@ export async function POST(req: NextRequest) {
     gen.provider_state = { fromMonthly: spent.fromMonthly };
   }
   try {
-    const reply = await askAgent(message, history, mode);
-    await store.updateGeneration(gen.id, { status: "succeeded", output: { kind: "text", url: "", text: reply.prompt ?? reply.reply } });
+    const reply = await askAgent(message, history, mode, brief);
+    await store.updateGeneration(gen.id, { status: "succeeded", output: { kind: "text", url: "", text: reply.prompt ?? (reply.ideas?.join("\n\n") || reply.reply) } });
     return NextResponse.json(reply);
   } catch (e) {
     console.error("agent", e);

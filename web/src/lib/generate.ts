@@ -4,7 +4,7 @@ import { getProvider } from "./ai";
 import { AGES, ASPECTS, CHARACTER_BASES, type VideoRef } from "./ai/prompts";
 import { persistOutput } from "./files";
 import {
-  CHARACTER_CREDITS, IMAGE_CREDITS, PROMPT_MAX, VIDEO_CHARACTERS_MAX, VIDEO_MODELS, VIDEO_PROMPT_MAX, VIDEO_REFS_MAX,
+  CHARACTER_CREDITS, DEFAULT_IMAGE_MODEL, IMAGE_ASPECTS, IMAGE_MODELS, IMAGE_REFS_MAX, imageCredits, pickImageSize, PROMPT_MAX, VIDEO_CHARACTERS_MAX, VIDEO_MODELS, VIDEO_PROMPT_MAX, VIDEO_REFS_MAX,
   clampSeconds, DEFAULT_VIDEO_MODEL, videoCredits, type ToolKey,
 } from "./plans";
 import { checkPrompt } from "./safety";
@@ -41,6 +41,10 @@ interface Checked {
 
 const ID = /^[\w-]{1,64}$/;
 
+function list(v: unknown, ok: (x: string) => boolean) {
+  return [...new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && ok(x)) : [])];
+}
+
 function pick<T extends string>(v: unknown, allowed: readonly T[], fallback: T): T {
   return allowed.includes(v as T) ? (v as T) : fallback;
 }
@@ -71,23 +75,35 @@ export function checkRequest(body: GenRequest): Checked {
       return { tool, prompt, name, params: { source: "describe", base, age }, credits: CHARACTER_CREDITS, refId: null, uploadUrl: null };
     }
     case "image": {
-      const aspect = pick(p.aspect, ASPECTS, "9:16");
-      return { tool, prompt, name: null, params: { aspect, refId }, credits: IMAGE_CREDITS, refId, uploadUrl: refId ? null : uploadUrl };
+      const model = pick(p.model, Object.keys(IMAGE_MODELS) as (keyof typeof IMAGE_MODELS)[], DEFAULT_IMAGE_MODEL);
+      const size = pickImageSize(model, p.size);
+      const aspect = pick(p.aspect, IMAGE_ASPECTS, "9:16");
+      // Older clients send one refId / uploadUrl; newer ones send lists.
+      const refIds = list(p.refIds, (x) => ID.test(x));
+      if (refId && !refIds.includes(refId)) refIds.unshift(refId);
+      const uploadUrls = list(p.uploadUrls, isOwnFileUrl);
+      if (uploadUrl && !uploadUrls.includes(uploadUrl)) uploadUrls.push(uploadUrl);
+      if (refIds.length + uploadUrls.length > IMAGE_REFS_MAX) {
+        throw new GenError(`An image can use up to ${IMAGE_REFS_MAX} characters and images in total.`);
+      }
+      return {
+        tool, prompt, name: null, params: { model, size, aspect, refIds, uploadUrls },
+        credits: imageCredits(model, size), refId: null, uploadUrl: null, refIds, uploadUrls,
+      };
     }
     case "video": {
       const model = pick(p.model, Object.keys(VIDEO_MODELS) as (keyof typeof VIDEO_MODELS)[], DEFAULT_VIDEO_MODEL);
       const seconds = clampSeconds(model, Number(p.seconds));
       const aspect = pick(p.aspect, ASPECTS, "9:16");
-      const list = (v: unknown, ok: (x: string) => boolean) =>
-        [...new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && ok(x)) : [])];
+      const sound = p.sound !== false;
       const refIds = list(p.refIds, (x) => ID.test(x));
       const uploadUrls = list(p.uploadUrls, isOwnFileUrl);
       if (refIds.length + uploadUrls.length > VIDEO_REFS_MAX) {
         throw new GenError(`A video can use up to ${VIDEO_REFS_MAX} characters and images in total.`);
       }
       return {
-        tool, prompt, name: null, params: { model, seconds, aspect, refIds, uploadUrls },
-        credits: videoCredits(model, seconds), refId: null, uploadUrl: null, refIds, uploadUrls,
+        tool, prompt, name: null, params: { model, seconds, aspect, sound, refIds, uploadUrls },
+        credits: videoCredits(model, seconds, sound), refId: null, uploadUrl: null, refIds, uploadUrls,
         refNames: (Array.isArray(p.refNames) ? p.refNames : []).map((x) => (typeof x === "string" && /^\w{1,40}$/.test(x) ? x : null)),
       };
     }
@@ -120,7 +136,7 @@ export async function startGeneration(user: SessionUser, c: Checked): Promise<Ge
     const ref = await store.getGeneration(user.id, id);
     if (!ref || ref.status !== "succeeded" || ref.output?.kind !== "image") throw new GenError("One of those characters or images isn't ready.");
     const kind = ref.tool === "character" ? "character" : "image";
-    if (kind === "character" && ++characters > VIDEO_CHARACTERS_MAX) throw new GenError(`A video can star up to ${VIDEO_CHARACTERS_MAX} characters.`);
+    if (c.tool === "video" && kind === "character" && ++characters > VIDEO_CHARACTERS_MAX) throw new GenError(`A video can star up to ${VIDEO_CHARACTERS_MAX} characters.`);
     referenceUrls.push(ref.output.url);
     refs.push({ name: nameAt(refs.length) ?? (kind === "character" ? ref.name : null), kind });
   }

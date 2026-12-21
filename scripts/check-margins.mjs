@@ -8,10 +8,13 @@ const P = await import(new URL("../web/src/lib/plans.ts", import.meta.url).href)
 });
 const rows = [
   ["Character sheet", P.CHARACTER_CREDITS, P.COSTS.characterSheet],
-  ["Image", P.IMAGE_CREDITS, P.COSTS.image],
+  ...Object.entries(P.IMAGE_MODELS).flatMap(([k, m]) =>
+    P.imageSizes(k).map((size) => [`${m.label} ${size}`, P.imageCredits(k, size), P.imageCost(k, size)])),
   ...Object.entries(P.VIDEO_MODELS).flatMap(([k, m]) =>
-    [...new Set([m.min, 5, 10, 15, m.max])].filter((s) => s >= m.min && s <= m.max)
-      .map((s) => [`${m.label} ${s}s`, P.videoCredits(k, s), m.perSec * s])),
+    [...new Set([m.min, 5, 10, 15, m.max])].filter((s) => s >= m.min && s <= m.max).flatMap((s) => [
+      [`${m.label} ${s}s`, P.videoCredits(k, s), m.perSec * s],
+      ...(m.perSecSilent !== m.perSec ? [[`${m.label} ${s}s silent`, P.videoCredits(k, s, false), m.perSecSilent * s]] : []),
+    ])),
   ["Prompt helper message", P.AGENT_CREDITS, P.COSTS.agentMessage],
 ];
 let ok = true;

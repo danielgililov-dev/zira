@@ -68,7 +68,7 @@ export function photoCharacterPrompt(changes: string, age: Age) {
 
 export function imagePrompt(prompt: string, withCharacter: boolean) {
   return withCharacter
-    ? `Using the character from the reference: ${prompt}. Keep their face, hairstyle, outfit and proportions exactly the same. Single scene, no text. ${CARTOON_STYLE}.`
+    ? `Using the characters and images from the references: ${prompt}. Keep each character's face, hairstyle, outfit and proportions exactly the same. Single scene, no text. ${CARTOON_STYLE}.`
     : `${prompt}. Single scene, no text. ${CARTOON_STYLE}.`;
 }
 

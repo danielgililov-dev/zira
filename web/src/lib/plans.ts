@@ -34,8 +34,6 @@ export const PLANS: Plan[] = [
 
 export const PLAN_BY_KEY: Record<PlanKey, Plan> = Object.fromEntries(PLANS.map((p) => [p.key, p])) as Record<PlanKey, Plan>;
 
-/** Credits every new account starts with. Like Tezu, a plan is still needed before anything is generated. */
-
 export const STRIPE_PCT = 0.029;
 export const STRIPE_FIXED = 0.3;
 export const TARGET_MARGIN = 0.7;
@@ -61,39 +59,106 @@ export type ToolKey = "character" | "image" | "video" | "talking" | "story" | "a
  */
 export const COSTS = {
   characterSheet: 0.15, // Nano Banana Pro (and its edit endpoint, for "from a photo"): $0.15/image at 1K (4K is double: never requested)
-  image: 0.085, // Nano Banana 2: $0.08/image at 1K, + buffer for reference edits (high thinking +$0.002)
   agentMessage: 0.04, // Claude Opus 5.5 ($4 in / $20 out per million tokens): worst case, max_tokens 1200 + capped history
 } as const;
 
 /**
+ * Image models. Costs are per image at each size, plus a small buffer (reference edits, high thinking).
+ * Nano Banana 2: $0.08 at 1K, 2K is 1.5×, 4K is 2×. Nano Banana Pro: $0.15 at 1K/2K, 4K is 2×. Seedream 4.5: $0.04 any size
+ * (it only makes 2K and up).
+ */
+export const IMAGE_SIZES = ["1K", "2K", "4K"] as const;
+export type ImageSize = (typeof IMAGE_SIZES)[number];
+export const IMAGE_SIZE_NOTES: Record<ImageSize, string> = { "1K": "For video", "2K": "Sharper", "4K": "Print" };
+
+export const IMAGE_MODELS = {
+  nb2: {
+    label: "Nano Banana 2", note: "Fast, sharp, keeps characters consistent", badge: "Recommended",
+    sizes: { "1K": 0.085, "2K": 0.125, "4K": 0.165 } as Partial<Record<ImageSize, number>>,
+  },
+  nbpro: {
+    label: "Nano Banana Pro", note: "Most detail and the best text", badge: "Best quality",
+    sizes: { "1K": 0.155, "2K": 0.155, "4K": 0.305 } as Partial<Record<ImageSize, number>>,
+  },
+  seedream: {
+    label: "Seedream 4.5", note: "Cheapest · bright, detailed scenes", badge: null,
+    sizes: { "2K": 0.045, "4K": 0.045 } as Partial<Record<ImageSize, number>>,
+  },
+} as const;
+export type ImageModel = keyof typeof IMAGE_MODELS;
+export const DEFAULT_IMAGE_MODEL: ImageModel = "nb2";
+export const IMAGE_ASPECTS = ["9:16", "4:5", "1:1", "16:9"] as const;
+export type ImageAspect = (typeof IMAGE_ASPECTS)[number];
+export const IMAGE_REFS_MAX = 4;
+
+export function imageSizes(model: ImageModel) {
+  return IMAGE_SIZES.filter((s) => IMAGE_MODELS[model].sizes[s] !== undefined);
+}
+/** The size to use: the one asked for if the model makes it, else the model's smallest. */
+export function pickImageSize(model: ImageModel, size: unknown): ImageSize {
+  const ok = imageSizes(model);
+  return ok.includes(size as ImageSize) ? (size as ImageSize) : ok[0];
+}
+export function imageCost(model: ImageModel, size: ImageSize) {
+  return IMAGE_MODELS[model].sizes[pickImageSize(model, size)] as number;
+}
+export function imageCredits(model: ImageModel, size: ImageSize) {
+  return creditsFor(imageCost(model, size));
+}
+
+/**
  * Video models, cheapest first. Every one makes the whole clip in one call: several shots, sound (effects, voices
- * with lip-sync) and your characters from their reference sheets. Prices are fal's per-second rates with sound on
- * (Seedance costs the same with or without it).
+ * with lip-sync) and your characters from their reference sheets. perSec is fal's rate with sound on, perSecSilent with
+ * it off (Seedance costs the same either way).
  */
 export const VIDEO_MODELS = {
   kling: {
-    label: "Kling O3", note: "Cheapest · 3–15 s · sound", perSec: 0.112, min: 3, max: 15,
+    label: "Kling O3", note: "Cheapest · 3–15 s · sound", perSec: 0.112, perSecSilent: 0.084, min: 3, max: 15,
     resolution: null, // Kling O3 Standard has one resolution
   },
+  klingPro: {
+    label: "Kling O3 Pro", note: "Sharper motion · 3–15 s", perSec: 0.14, perSecSilent: 0.112, min: 3, max: 15, resolution: null,
+  },
   flash480: {
-    label: "Seedance 2.5 Flash", note: "Fast drafts · 480p · 4–30 s", perSec: 0.1345, min: 4, max: 30, resolution: "480p",
+    label: "Seedance 2.5 Flash", note: "Fast drafts · 480p · 4–30 s", perSec: 0.1345, perSecSilent: 0.1345, min: 4, max: 30, resolution: "480p",
   },
   flash720: {
-    label: "Seedance 2.5 Flash HD", note: "Fast · 720p · 4–30 s", perSec: 0.3024, min: 4, max: 30, resolution: "720p",
+    label: "Seedance 2.5 Flash HD", note: "Fast · 720p · 4–30 s", perSec: 0.3024, perSecSilent: 0.3024, min: 4, max: 30, resolution: "720p",
   },
   seedance: {
-    label: "Seedance 2.5", note: "Best quality · 720p · 4–30 s", perSec: 0.473, min: 4, max: 30, resolution: "720p",
+    label: "Seedance 2.5", note: "Best quality · 720p · 4–30 s", perSec: 0.473, perSecSilent: 0.473, min: 4, max: 30, resolution: "720p",
   },
 } as const;
 export type VideoModel = keyof typeof VIDEO_MODELS;
 export const DEFAULT_VIDEO_MODEL: VideoModel = "flash480";
+
+/** How the video tool shows the models: a family in the model menu, its quality options in Settings. */
+export const VIDEO_FAMILIES = [
+  {
+    key: "flash", label: "Seedance 2.5 Flash", note: "Fast and cheap · 4–30 s", badge: "Recommended",
+    qualities: [{ label: "480p", model: "flash480" }, { label: "720p", model: "flash720" }],
+  },
+  {
+    key: "seedance", label: "Seedance 2.5", note: "Best acting and detail · 4–30 s", badge: "Best quality",
+    qualities: [{ label: "720p", model: "seedance" }],
+  },
+  {
+    key: "kling", label: "Kling O3", note: "Lowest price · 3–15 s", badge: null,
+    qualities: [{ label: "Standard", model: "kling" }, { label: "Pro", model: "klingPro" }],
+  },
+] as const satisfies readonly { key: string; label: string; note: string; badge: string | null; qualities: readonly { label: string; model: VideoModel }[] }[];
+export type VideoFamily = (typeof VIDEO_FAMILIES)[number]["key"];
+export function familyOf(model: VideoModel) {
+  return VIDEO_FAMILIES.find((f) => f.qualities.some((q) => q.model === model)) ?? VIDEO_FAMILIES[0];
+}
 /** Characters and images a video can use, in total (Kling O3 takes at most 4 references). */
 export const VIDEO_REFS_MAX = 4;
 export const VIDEO_CHARACTERS_MAX = 3;
 export const VIDEO_PROMPT_MAX = 2000;
 
-export function videoCredits(model: VideoModel, seconds: number) {
-  return creditsFor(VIDEO_MODELS[model].perSec * seconds);
+export function videoCredits(model: VideoModel, seconds: number, sound = true) {
+  const m = VIDEO_MODELS[model];
+  return creditsFor((sound ? m.perSec : m.perSecSilent) * seconds);
 }
 export function clampSeconds(model: VideoModel, seconds: number) {
   const m = VIDEO_MODELS[model];
@@ -101,7 +166,8 @@ export function clampSeconds(model: VideoModel, seconds: number) {
 }
 
 export const CHARACTER_CREDITS = creditsFor(COSTS.characterSheet);
-export const IMAGE_CREDITS = creditsFor(COSTS.image);
+/** The cheapest way to make an image on the recommended model (1K). */
+export const IMAGE_CREDITS = imageCredits(DEFAULT_IMAGE_MODEL, "1K");
 export const AGENT_CREDITS = creditsFor(COSTS.agentMessage);
 
 /** A "project": one character + one 10-second video on the default model. */

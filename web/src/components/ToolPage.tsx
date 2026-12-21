@@ -12,6 +12,6 @@ export function ToolPage({ children, wide = false }: { children: React.ReactNode
   );
 }
 
-export function str(v: string | string[] | undefined) {
-  return typeof v === "string" ? v.slice(0, 500) : undefined;
+export function str(v: string | string[] | undefined, max = 500) {
+  return typeof v === "string" ? v.slice(0, max) : undefined;
 }
