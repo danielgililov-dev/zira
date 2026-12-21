@@ -21,7 +21,7 @@ scripts/  stripe-setup.mjs (creates the three plans), check-margins.mjs (proves 
 | Image → video, Standard 5 s / 10 s | Kling 2.5 Turbo Pro | 25 / 50 |
 | Image → video, Premium 5 s / 10 s | Seedance 2.0 Fast 720p | 85 / 170 |
 | Talking video, up to 10 / 20 / 30 s | ElevenLabs voice + Kling AI Avatar | 41 / 82 / 123 |
-| Prompt helper message | Claude Opus 5.5 (Anthropic) | 3 |
+| Prompt helper message | Claude Opus 5.6 (Anthropic) | 3 |
 
 Credit prices are computed from provider cost in `web/src/lib/plans.ts`: the cheapest credit we sell is on Plus
 ($59 / 1,200, about $0.0475 after Stripe's fee), so a credit may cost us at most ~$0.0142 in AI fees for a 70% margin,
@@ -29,7 +29,7 @@ even if every subscriber spends every credit. Run `node scripts/check-margins.mj
 Provider prices were checked on 18 December 2026 (fal model pages and README via search, Anthropic's pricing page):
 Nano Banana Pro $0.15/image (1K-2K), Nano Banana 2 $0.08/image (1K), Kling 2.5 Turbo Pro $0.07/s, Seedance 2.0 Fast
 $0.2419/s (720p), ElevenLabs Multilingual v2 $0.10 per 1,000 characters, Kling AI Avatar v2 Standard
-$0.0562/s, Claude Opus 5.5 $4 / $20 per million tokens. Premium video sits at exactly 70%: if Seedance's price rises,
+$0.0562/s, Claude Opus 5.6 $4 / $20 per million tokens. Premium video sits at exactly 70%: if Seedance's price rises,
 the margin check fails and its credits must go up. Talking-video scripts are capped at 12 characters per second
 because lip-sync is billed on audio length. All prices and each model's input fields were confirmed on fal.ai's own
 model pages and API schemas in December 2026. Seedance bills by video tokens (width x height x seconds x 24 / 1024 at

@@ -65,7 +65,7 @@ async function live(message: string, history: AgentTurn[], mode: AgentMode, brie
   const client = new Anthropic();
   const recent = history.slice(-6).map((t) => ({ role: t.role, content: t.content.slice(0, 1500) }));
   const response = await client.beta.messages.create({
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     max_tokens: 1200, // short replies by design; also caps the cost of one message
     output_config: { effort: "low" },
     betas: ["server-side-fallback-2026-07-01"],
@@ -77,6 +77,8 @@ async function live(message: string, history: AgentTurn[], mode: AgentMode, brie
     return { reply: "I can't help with that one. Try an original character or scene instead.", prompt: null, target: null };
   }
   const text = response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n");
+  // Thinking counts toward max_tokens: if it ran out before writing anything, fail so the credits are refunded.
+  if (!text.trim()) throw new Error(`agent returned no text (stop_reason ${response.stop_reason})`);
   return parse(text, mode);
 }
 
