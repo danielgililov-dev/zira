@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { CHARACTER_CREDITS, IMAGE_CREDITS, storyCredits, talkingCredits, videoCredits } from "@/lib/plans";
+import { CHARACTER_CREDITS, DEFAULT_VIDEO_MODEL, IMAGE_CREDITS, videoCredits } from "@/lib/plans";
 import { Turnaround } from "../create/Turnaround";
-import { IconArrow, IconFilm, IconImage, IconMic, IconUser } from "../Icons";
+import { IconArrow, IconFilm, IconImage, IconUser } from "../Icons";
 
 function Frames({ hues }: { hues: number[] }) {
   return (
@@ -21,16 +21,14 @@ function Frames({ hues }: { hues: number[] }) {
 }
 
 const CARDS = [
-  { href: "/character", title: "Character Creator", cta: "Create character", Icon: IconUser, credits: CHARACTER_CREDITS, art: (
+  { href: "/character", title: "Characters", cta: "Describe one, or make yourself from a photo", Icon: IconUser, credits: CHARACTER_CREDITS, art: (
       <div className="flex h-full justify-center gap-3 bg-[#0f0f14] px-6">
         <div className="h-full w-1/3 overflow-hidden"><Turnaround kind="boy" /></div>
-        <div className="h-full w-1/3 overflow-hidden"><Turnaround kind="girl" /></div>
+        <div className="h-full w-1/3 overflow-hidden"><Turnaround kind="grandma" /></div>
       </div>
     ) },
-  { href: "/image", title: "Image Generator", cta: "Create image", Icon: IconImage, credits: IMAGE_CREDITS, art: <Frames hues={[220, 330, 30, 270]} /> },
-  { href: "/video", title: "Video Generator", cta: "Create video", Icon: IconFilm, credits: videoCredits("standard", 5), art: <Frames hues={[250, 300, 15]} /> },
-  { href: "/talking", title: "Talking Video", cta: "Make them talk", Icon: IconMic, credits: talkingCredits(10), art: <Frames hues={[190, 260, 340]} /> },
-  { href: "/story", title: "Full Video", cta: "Make a full video", Icon: IconFilm, credits: storyCredits(30), art: <Frames hues={[280, 200, 20, 120, 320]} />, wide: true },
+  { href: "/image", title: "Create image", cta: "Put your characters in any scene", Icon: IconImage, credits: IMAGE_CREDITS, art: <Frames hues={[220, 330, 30, 270]} /> },
+  { href: "/video", title: "Cartoon video", cta: "Scenes with voices, lip-sync and sound", Icon: IconFilm, credits: videoCredits(DEFAULT_VIDEO_MODEL, 5), art: <Frames hues={[280, 200, 20, 120, 320]} />, wide: true },
 ];
 
 export function StartCards() {

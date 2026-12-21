@@ -6,7 +6,7 @@ import { IconCompass, IconFilm, IconHome, IconImage, IconUser } from "./Icons";
 
 const ITEMS = [
   { href: "/create", label: "Home", Icon: IconHome },
-  { href: "/character", label: "Character", Icon: IconUser },
+  { href: "/character", label: "Characters", Icon: IconUser },
   { href: "/video", label: "Video", Icon: IconFilm, center: true },
   { href: "/image", label: "Image", Icon: IconImage },
   { href: "/explore", label: "Explore", Icon: IconCompass },

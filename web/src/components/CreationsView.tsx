@@ -10,8 +10,6 @@ const TABS = [
   { key: "character", label: "Characters" },
   { key: "image", label: "Images" },
   { key: "video", label: "Videos" },
-  { key: "talking", label: "Talking" },
-  { key: "story", label: "Full videos" },
 ];
 
 export function CreationsView() {

@@ -4,15 +4,15 @@ import { Footer } from "@/components/Footer";
 import { FAQ } from "@/components/home/FAQ";
 import { Gallery } from "@/components/home/Gallery";
 import { StartCards } from "@/components/home/StartCards";
-import { IconArrow, IconBolt, IconLayers, IconMic, IconSparkle, IconUser, IconWave } from "@/components/Icons";
+import { IconArrow, IconBolt, IconFilm, IconLayers, IconSparkle, IconUser, IconWave } from "@/components/Icons";
 import { PROJECT_CREDITS, PLANS } from "@/lib/plans";
 
-const MODELS = ["Kling", "Seedance", "Nano Banana", "ElevenLabs voices", "Claude"];
+const MODELS = ["Seedance 2.5", "Seedance 2.5 Flash", "Kling O3", "Nano Banana Pro", "Claude"];
 
 const TILES = [
-  { Icon: IconUser, title: "Same character, every angle", text: "A full turnaround sheet keeps faces, hair and outfits identical in every scene." },
-  { Icon: IconMic, title: "Talking videos", text: "Natural voices with lip-sync. Type the script, pick a voice, done." },
-  { Icon: IconBolt, title: "Image to video", text: "Kling for fast clips, Seedance for the best motion. Up to 10 seconds." },
+  { Icon: IconUser, title: "Turn yourself into a cartoon", text: "Upload a photo and get your cartoon self from every angle, or describe someone new." },
+  { Icon: IconFilm, title: "Scenes with sound", text: "Voices, lip-sync and sound effects come with every video. Up to 3 characters in one scene." },
+  { Icon: IconBolt, title: "Choose your model", text: "Seedance 2.5 for the best quality, Flash or Kling to save credits. Up to 30 seconds." },
   { Icon: IconSparkle, title: "Prompt helper", text: "Stuck? Describe a rough idea and get a ready-to-use prompt." },
   { Icon: IconLayers, title: "One credit balance", text: "Every tool on one plan. Prices are shown before you create." },
   { Icon: IconWave, title: "Made for vertical", text: "9:16 by default, for TikTok, Reels and Shorts." },
@@ -29,17 +29,17 @@ export default function Home() {
           <div className="relative mx-auto flex max-w-5xl flex-col items-center px-4 pb-10 pt-12 text-center md:pt-20">
             <div className="mb-5 flex items-center gap-2 text-sm text-muted">
               <span className="text-amber" aria-hidden>✦✦✦</span>
-              AI characters, images and talking videos
+              AI cartoon videos starring your characters
             </div>
             <h1 className="font-display text-[5.5rem] font-extrabold leading-none tracking-tight md:text-[9rem]">
               <span className="text-gradient drop-shadow-[0_10px_60px_rgba(242,96,158,.35)]">Zira</span>
             </h1>
             <p className="mt-4 font-display text-2xl font-bold md:text-4xl">
-              Create <span className="text-gradient">anything</span> you can imagine.
+              Make <span className="text-gradient">cartoon videos</span> with your characters.
             </p>
             <p className="mt-4 max-w-2xl text-lg text-foreground/75">
-              Design an original character once, then put them in pictures, videos and talking clips, and they look the
-              same every time.
+              Describe a character or turn yourself into one from a photo. Then type what happens and get an animated
+              scene with voices, lip-sync and sound. They look the same in every video.
             </p>
             <div className="mt-9 flex w-full justify-center">
               <AgentBox />
@@ -70,11 +70,11 @@ export default function Home() {
           <div className="mesh relative overflow-hidden rounded-3xl border border-white/10 p-8 md:p-12">
             <h2 className="font-display text-4xl font-extrabold tracking-tight md:text-5xl">ZIRA CREATOR</h2>
             <p className="mt-4 max-w-md text-lg text-foreground/80">
-              Recurring characters, series built to binge, and stories worth coming back to.
+              Recurring cartoon characters, series built to binge, and stories worth coming back to.
             </p>
             <div className="mt-6 flex items-center gap-4">
               <Link href="/start" className="btn-grad flex items-center gap-2 rounded-full px-7 py-3.5 font-display text-lg">Try now <IconArrow /></Link>
-              <span className="text-sm text-foreground/70">Character + 5s video = {PROJECT_CREDITS} credits</span>
+              <span className="text-sm text-foreground/70">Character + 10s video = {PROJECT_CREDITS} credits</span>
             </div>
           </div>
         </section>
@@ -95,8 +95,8 @@ export default function Home() {
           <h2 className="font-display text-4xl font-extrabold tracking-tight">How it works</h2>
           <div className="mt-7 grid gap-4 md:grid-cols-3">
             {[
-              ["1", "Character", "Describe them: hair, clothes, personality. Get a sheet from every angle."],
-              ["2", "Video", "Pick the character, describe what happens, or give them lines to say."],
+              ["1", "Character", "Pick a preset and describe them, or upload a photo of yourself. Get a sheet from every angle."],
+              ["2", "Video", "Pick up to 3 characters, @mention them and write what happens and what they say."],
               ["3", "Save", "Download and post. Everything is kept in My creations."],
             ].map(([n, t, d]) => (
               <div key={n} className="rounded-3xl border border-line bg-panel p-6">

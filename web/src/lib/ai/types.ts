@@ -8,7 +8,7 @@ export type StepResult =
 export interface Provider {
   name: string;
   /** Submit the job. Must not wait for it to finish. */
-  start(gen: Generation, ctx: { referenceUrl: string | null }): Promise<StepResult>;
-  /** Check a running job; may advance multi-step jobs (talking video = voice, then lip-sync). */
+  start(gen: Generation, ctx: { referenceUrl: string | null; referenceUrls?: string[] }): Promise<StepResult>;
+  /** Check a running job; may advance multi-step jobs. */
   poll(gen: Generation): Promise<StepResult>;
 }

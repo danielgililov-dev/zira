@@ -1,15 +1,13 @@
 import "server-only";
 import { alert } from "./alert";
 import { getProvider } from "./ai";
-import { ASPECTS, CHARACTER_BASES, CHARACTER_STYLES, VOICES } from "./ai/prompts";
+import { ASPECTS, CHARACTER_BASES, PHOTO_AGES, type VideoRef } from "./ai/prompts";
 import { persistOutput } from "./files";
 import {
-  CHARS_PER_SEC, CHARACTER_CREDITS, IMAGE_CREDITS, PROMPT_MAX, STORY_MAX, STORY_MIN, STORY_PROMPT_MAX, STORY_STEP, STORY_VOICE_MAX,
-  TALK_SECONDS, VIDEO_QUALITIES, VIDEO_SECONDS, storyCredits, storyScenes, talkingCredits, videoCredits, type ToolKey,
+  CHARACTER_CREDITS, IMAGE_CREDITS, PROMPT_MAX, VIDEO_CHARACTERS_MAX, VIDEO_MODELS, VIDEO_PROMPT_MAX, VIDEO_REFS_MAX,
+  clampSeconds, DEFAULT_VIDEO_MODEL, videoCredits, type ToolKey,
 } from "./plans";
-import { CAPTION_KEYS } from "./captions";
 import { checkPrompt } from "./safety";
-import { clipSecondsFor, userScript } from "./story-script";
 import { isOwner, type SessionUser } from "./session";
 import { getStore, type Generation } from "./store";
 
@@ -34,7 +32,14 @@ interface Checked {
   credits: number;
   refId: string | null; // the character / image used as reference
   uploadUrl: string | null;
+  /** Videos: every character / image from the user's library, and every uploaded image, in the order they're sent. */
+  refIds?: string[];
+  uploadUrls?: string[];
+  /** What the prompt calls each reference (@Name), in order: refIds, then uploads. */
+  refNames?: (string | null)[];
 }
+
+const ID = /^[\w-]{1,64}$/;
 
 function pick<T extends string>(v: unknown, allowed: readonly T[], fallback: T): T {
   return allowed.includes(v as T) ? (v as T) : fallback;
@@ -43,70 +48,51 @@ function pick<T extends string>(v: unknown, allowed: readonly T[], fallback: T):
 /** Validates a request and works out its price on the server. Never trusts a price from the browser. */
 export function checkRequest(body: GenRequest): Checked {
   const tool = body.tool;
-  const prompt = String(body.prompt ?? "").trim().slice(0, tool === "story" ? STORY_PROMPT_MAX : PROMPT_MAX);
+  const prompt = String(body.prompt ?? "").trim().slice(0, tool === "video" ? VIDEO_PROMPT_MAX : PROMPT_MAX);
   const p = body.params ?? {};
-  const refId = typeof p.refId === "string" && /^[\w-]{1,64}$/.test(p.refId) ? p.refId : null;
+  const refId = typeof p.refId === "string" && ID.test(p.refId) ? p.refId : null;
   const uploadUrl = typeof p.uploadUrl === "string" && isOwnFileUrl(p.uploadUrl) ? p.uploadUrl : null;
+  const fromPhoto = tool === "character" && p.source === "photo";
 
-  if (!prompt) throw new GenError(tool === "talking" ? "Write what your character should say." : "Describe what you want to make.");
-  const blocked = checkPrompt(`${prompt} ${body.name ?? ""} ${typeof p.voiceDesc === "string" ? p.voiceDesc : ""}`);
+  if (!prompt && !fromPhoto) throw new GenError("Describe what you want to make.");
+  const blocked = checkPrompt(`${prompt} ${body.name ?? ""}`);
   if (blocked) throw new GenError(blocked, 400, "blocked");
 
   switch (tool) {
     case "character": {
       const name = String(body.name ?? "").trim().slice(0, 40) || "My character";
+      if (fromPhoto) {
+        if (!uploadUrl) throw new GenError("Upload a photo with one clear face.");
+        if (p.consent !== true) throw new GenError("Confirm you have permission to use this photo.");
+        const age = pick(p.age, Object.keys(PHOTO_AGES) as (keyof typeof PHOTO_AGES)[], "auto");
+        return { tool, prompt, name, params: { source: "photo", age, uploadUrl }, credits: CHARACTER_CREDITS, refId: null, uploadUrl };
+      }
       const base = pick(p.base, Object.keys(CHARACTER_BASES) as (keyof typeof CHARACTER_BASES)[], "any");
-      const style = pick(p.style, Object.keys(CHARACTER_STYLES) as (keyof typeof CHARACTER_STYLES)[], "cartoon3d");
-      return { tool, prompt, name, params: { base, style }, credits: CHARACTER_CREDITS, refId: null, uploadUrl: null };
+      return { tool, prompt, name, params: { source: "describe", base }, credits: CHARACTER_CREDITS, refId: null, uploadUrl: null };
     }
     case "image": {
       const aspect = pick(p.aspect, ASPECTS, "9:16");
-      return { tool, prompt, name: null, params: { aspect, refId }, credits: IMAGE_CREDITS, refId, uploadUrl: null };
+      return { tool, prompt, name: null, params: { aspect, refId }, credits: IMAGE_CREDITS, refId, uploadUrl: refId ? null : uploadUrl };
     }
     case "video": {
-      const quality = pick(p.quality, Object.keys(VIDEO_QUALITIES) as (keyof typeof VIDEO_QUALITIES)[], "standard");
-      const seconds = (VIDEO_SECONDS as readonly number[]).includes(Number(p.seconds)) ? Number(p.seconds) : 5;
-      if (!refId && !uploadUrl) throw new GenError("Pick a character or image to animate, or upload one.");
-      return { tool, prompt, name: null, params: { quality, seconds, refId, uploadUrl }, credits: videoCredits(quality, seconds), refId, uploadUrl };
-    }
-    case "talking": {
-      const seconds = (TALK_SECONDS as readonly number[]).includes(Number(p.seconds)) ? Number(p.seconds) : 10;
-      const voice = pick(p.voice, Object.keys(VOICES) as (keyof typeof VOICES)[], "Aria");
-      if (prompt.length > seconds * CHARS_PER_SEC) {
-        throw new GenError(`That script is too long for ${seconds} seconds (max ${seconds * CHARS_PER_SEC} characters). Pick a longer video or shorten it.`);
-      }
-      if (!refId && !uploadUrl) throw new GenError("Pick a character or image to make talk, or upload one.");
-      return { tool, prompt, name: null, params: { seconds, voice, refId, uploadUrl }, credits: talkingCredits(seconds), refId, uploadUrl };
-    }
-    case "story": {
-      const raw = Math.round(Number(p.seconds) / STORY_STEP) * STORY_STEP;
-      const seconds = Number.isFinite(raw) ? Math.min(STORY_MAX, Math.max(STORY_MIN, raw)) : 30;
-      // How the main character sounds, in the user's words; empty lets the planner choose a voice that fits them.
-      const voiceDesc = String(p.voiceDesc ?? "").replace(/\s+/g, " ").trim().slice(0, STORY_VOICE_MAX);
-      const aspect = pick(p.aspect, ["9:16", "16:9"] as const, "9:16");
-      const captionKey = pick(p.captionStyle, CAPTION_KEYS, p.captions === false ? "none" : "pop");
-      const captions = captionKey !== "none";
-      const captionStyle = captions ? captionKey : null;
-      if (!refId && !uploadUrl) throw new GenError("Pick the character who stars in it, or upload a picture.");
-      const script = userScript(prompt);
-      const maxScenes = storyScenes(seconds);
-      if (script.length > maxScenes) {
-        throw new GenError(`Your script has ${script.length} scenes; a ${seconds}-second video fits up to ${maxScenes}. Pick a longer video or merge some lines.`);
-      }
-      const tooLong = script.findIndex((l) => clipSecondsFor(l.line) > 6 && l.line.split(/\s+/).length > 24);
-      if (tooLong >= 0) throw new GenError(`Line ${tooLong + 1} is too long for one shot (about 24 words max). Split it into two lines.`);
-      // Each spoken line plays in a clip of 4, 6 or 8 s; together they must fit the video.
-      const spokenSec = script.reduce((n, l) => n + clipSecondsFor(l.line) - 0.8, 0);
-      if (spokenSec > seconds) {
-        throw new GenError(`Your lines take longer to say than ${seconds} seconds. Pick a longer video or shorten them.`);
+      const model = pick(p.model, Object.keys(VIDEO_MODELS) as (keyof typeof VIDEO_MODELS)[], DEFAULT_VIDEO_MODEL);
+      const seconds = clampSeconds(model, Number(p.seconds));
+      const aspect = pick(p.aspect, ASPECTS, "9:16");
+      const list = (v: unknown, ok: (x: string) => boolean) =>
+        [...new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && ok(x)) : [])];
+      const refIds = list(p.refIds, (x) => ID.test(x));
+      const uploadUrls = list(p.uploadUrls, isOwnFileUrl);
+      if (refIds.length + uploadUrls.length > VIDEO_REFS_MAX) {
+        throw new GenError(`A video can use up to ${VIDEO_REFS_MAX} characters and images in total.`);
       }
       return {
-        tool, prompt, name: null, params: { seconds, scenes: storyScenes(seconds), voiceDesc, aspect, captions, captionStyle, refId, uploadUrl },
-        credits: storyCredits(seconds), refId, uploadUrl,
+        tool, prompt, name: null, params: { model, seconds, aspect, refIds, uploadUrls },
+        credits: videoCredits(model, seconds), refId: null, uploadUrl: null, refIds, uploadUrls,
+        refNames: (Array.isArray(p.refNames) ? p.refNames : []).map((x) => (typeof x === "string" && /^\w{1,40}$/.test(x) ? x : null)),
       };
     }
     default:
-      throw new GenError("Unknown tool.");
+      throw new GenError("That tool isn't available.");
   }
 }
 
@@ -124,13 +110,25 @@ export async function startGeneration(user: SessionUser, c: Checked): Promise<Ge
     const ref = await store.getGeneration(user.id, c.refId);
     if (!ref || ref.status !== "succeeded" || ref.output?.kind !== "image") throw new GenError("That character or image isn't ready.");
     referenceUrl = ref.output.url;
-    // A full video is filmed in the look of its character (3D animated, anime, comic or live-action).
-    if (c.tool === "story") {
-      c.params.look = typeof ref.params.style === "string" ? ref.params.style : "upload";
-      if (ref.name) c.params.character = ref.name;
-      if (ref.tool === "character" && ref.prompt) c.params.characterDesc = ref.prompt.slice(0, 400);
-    }
   }
+  // Videos: every chosen character / image, then every upload. Their names go into the prompt as @Image1, @Image2…
+  const referenceUrls: string[] = [];
+  const refs: VideoRef[] = [];
+  let characters = 0;
+  const nameAt = (i: number) => c.refNames?.[i] ?? null;
+  for (const id of c.refIds ?? []) {
+    const ref = await store.getGeneration(user.id, id);
+    if (!ref || ref.status !== "succeeded" || ref.output?.kind !== "image") throw new GenError("One of those characters or images isn't ready.");
+    const kind = ref.tool === "character" ? "character" : "image";
+    if (kind === "character" && ++characters > VIDEO_CHARACTERS_MAX) throw new GenError(`A video can star up to ${VIDEO_CHARACTERS_MAX} characters.`);
+    referenceUrls.push(ref.output.url);
+    refs.push({ name: nameAt(refs.length) ?? (kind === "character" ? ref.name : null), kind });
+  }
+  for (const url of c.uploadUrls ?? []) {
+    referenceUrls.push(url);
+    refs.push({ name: nameAt(refs.length), kind: "image" });
+  }
+  if (c.tool === "video") c.params.refs = refs;
   const provider = getProvider();
   const owner = isOwner(user);
   const gen = await store.createGeneration({
@@ -146,7 +144,7 @@ export async function startGeneration(user: SessionUser, c: Checked): Promise<Ge
     gen.provider_state = { fromMonthly: spent.fromMonthly };
   }
   try {
-    const step = await provider.start(gen, { referenceUrl });
+    const step = await provider.start(gen, { referenceUrl, referenceUrls });
     return await applyStep(user.id, gen, step);
   } catch (e) {
     console.error("generation start", e);
@@ -179,7 +177,6 @@ export async function refund(userId: string, gen: Generation) {
 }
 
 const MAX_RUNTIME_MS = 30 * 60 * 1000;
-const STORY_MAX_RUNTIME_MS = 60 * 60 * 1000;
 const LEASE_MS = 90_000;
 
 /**
@@ -189,8 +186,7 @@ const LEASE_MS = 90_000;
  */
 export async function refreshGeneration(userId: string, gen: Generation): Promise<Generation> {
   if (gen.status !== "running" && gen.status !== "queued") return gen;
-  const limit = gen.tool === "story" ? STORY_MAX_RUNTIME_MS : MAX_RUNTIME_MS;
-  if (Date.now() - new Date(gen.created_at).getTime() > limit) {
+  if (Date.now() - new Date(gen.created_at).getTime() > MAX_RUNTIME_MS) {
     return fail(userId, gen, "This took too long and was stopped. Your credits were refunded.");
   }
   if (Number(gen.provider_state.leaseUntil ?? 0) > Date.now()) return gen;

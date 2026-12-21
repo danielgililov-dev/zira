@@ -18,12 +18,13 @@ export interface AgentReply {
   target: "image" | "video" | null;
 }
 
-const SYSTEM = `You are Zira's prompt helper. Zira makes original AI characters, images, image-to-video clips and talking videos.
+const SYSTEM = `You are Zira's prompt helper. Zira makes 3D cartoon characters, cartoon images and short animated cartoon videos
+with voices, lip-sync and sound. Users @mention their characters (for example @Nate) in video prompts; keep any @mentions they used.
 Help the user turn an idea into one strong prompt. Keep replies short and friendly (at most 3 sentences before the prompt).
 When you suggest a prompt, put it on its own line starting with "PROMPT:" and nothing after it. A prompt describes subject,
 action, setting, lighting, camera and mood in one paragraph under 400 characters.
-For video prompts, describe motion and camera movement over 5–10 seconds. For image prompts, describe one still scene.
-Never write prompts depicting real, identifiable people (celebrities, public figures, private individuals), minors in any
+For video prompts, describe 2–4 short shots with camera cuts, the action, and dialogue in quotes. For image prompts, describe one still scene.
+Never write prompts depicting celebrities or public figures, minors in any
 suggestive context, sexual content, or graphic violence; offer an original character instead.`;
 
 export function agentLive() {

@@ -8,7 +8,7 @@ export default function TermsPage() {
     <LegalPage title="Terms of Service">
       <p>These terms are between you and {COMPANY_NAME} (&quot;Zira&quot;, &quot;we&quot;). By using Zira you agree to them.</p>
       <h2>What Zira does</h2>
-      <p>Zira lets you create original characters, images, videos and talking videos with AI models run by third-party providers. Results can be imperfect or unexpected.</p>
+      <p>Zira lets you create cartoon characters, images and videos with AI models run by third-party providers. Results can be imperfect or unexpected.</p>
       <h2>Your account and plan</h2>
       <ul>
         <li>Creating content requires a paid plan. Plans renew monthly until cancelled.</li>

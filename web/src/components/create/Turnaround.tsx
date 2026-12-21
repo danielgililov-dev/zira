@@ -1,13 +1,15 @@
+import type { CharacterBase } from "@/lib/ai/prompts";
+
 /** Simple turnaround-sheet illustration used for the base character choices (no AI image needed). */
-function Fig({ x, y, s, turn = 0, hair }: { x: number; y: number; s: number; turn?: number; hair: "short" | "long" }) {
+function Fig({ x, y, s, turn = 0, hair, color }: { x: number; y: number; s: number; turn?: number; hair: "short" | "long"; color: string }) {
   const w = 1 - Math.abs(turn) * 0.42;
   return (
     <g transform={`translate(${x} ${y}) scale(${s * w} ${s})`}>
       <circle cx="0" cy="-150" r="30" fill="#e8c4a6" />
       {hair === "long" ? (
-        <path d="M-34 -160 Q0 -205 34 -160 L38 -95 Q0 -88 -38 -95Z" fill="#d9b26a" />
+        <path d="M-34 -160 Q0 -205 34 -160 L38 -95 Q0 -88 -38 -95Z" fill={color} />
       ) : (
-        <path d="M-32 -158 Q0 -200 32 -158 Q20 -172 0 -170 Q-20 -172 -32 -158Z" fill="#2b2118" />
+        <path d="M-32 -158 Q0 -200 32 -158 Q20 -172 0 -170 Q-20 -172 -32 -158Z" fill={color} />
       )}
       <path d="M-50 -110 Q0 -126 50 -110 L58 0 Q0 10 -58 0Z" fill="#141418" />
       <rect x="-42" y="-4" width="36" height="150" rx="14" fill="#55565e" />
@@ -20,7 +22,17 @@ function Fig({ x, y, s, turn = 0, hair }: { x: number; y: number; s: number; tur
   );
 }
 
-export function Turnaround({ kind }: { kind: "boy" | "girl" | "any" }) {
+const LOOKS: Record<Exclude<CharacterBase, "any">, { hair: "short" | "long"; color: string; size: number }> = {
+  boy: { hair: "short", color: "#2b2118", size: 0.78 },
+  girl: { hair: "long", color: "#d9b26a", size: 0.78 },
+  teen: { hair: "short", color: "#6b3f22", size: 0.9 },
+  woman: { hair: "long", color: "#3a2416", size: 1 },
+  man: { hair: "short", color: "#1c1712", size: 1 },
+  grandma: { hair: "long", color: "#c9c9cf", size: 0.95 },
+  grandpa: { hair: "short", color: "#d4d4da", size: 0.95 },
+};
+
+export function Turnaround({ kind }: { kind: CharacterBase }) {
   if (kind === "any") {
     return (
       <svg viewBox="0 0 300 400" className="h-full w-full">
@@ -35,15 +47,16 @@ export function Turnaround({ kind }: { kind: "boy" | "girl" | "any" }) {
       </svg>
     );
   }
-  const hair = kind === "girl" ? "long" : "short";
+  const { hair, color, size } = LOOKS[kind];
+  const big = { hair, color } as const;
   return (
     <svg viewBox="0 0 300 400" className="h-full w-full">
       <rect width="300" height="400" fill="#ece8f1" />
-      <Fig x={95} y={235} s={1} hair={hair} />
-      <Fig x={205} y={130} s={0.5} turn={0.6} hair={hair} />
-      <Fig x={262} y={130} s={0.5} turn={1} hair={hair} />
-      <Fig x={205} y={300} s={0.5} turn={-0.6} hair={hair} />
-      <Fig x={262} y={300} s={0.5} hair={hair} />
+      <Fig x={95} y={235 + (1 - size) * 90} s={size} {...big} />
+      <Fig x={205} y={130 + (1 - size) * 45} s={0.5 * size} turn={0.6} {...big} />
+      <Fig x={262} y={130 + (1 - size) * 45} s={0.5 * size} turn={1} {...big} />
+      <Fig x={205} y={300 + (1 - size) * 45} s={0.5 * size} turn={-0.6} {...big} />
+      <Fig x={262} y={300 + (1 - size) * 45} s={0.5 * size} {...big} />
     </svg>
   );
 }

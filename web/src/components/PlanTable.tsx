@@ -1,19 +1,14 @@
-import {
-  AGENT_CREDITS, CHARACTER_CREDITS, IMAGE_CREDITS, PLANS, TALK_SECONDS, VIDEO_SECONDS, VIDEO_QUALITIES, talkingCredits, videoCredits, storyCredits,
-  type VideoQuality,
-} from "@/lib/plans";
+import { AGENT_CREDITS, CHARACTER_CREDITS, IMAGE_CREDITS, PLANS, VIDEO_MODELS, videoCredits, type VideoModel } from "@/lib/plans";
 import { Coin } from "./Icons";
 
 /** "Compare plans" + what each tool costs, so prices are never a surprise. */
 export function PlanTable() {
   const rows: [string, number][] = [
-    ["Character (every angle)", CHARACTER_CREDITS],
+    ["Character (every angle, or from your photo)", CHARACTER_CREDITS],
     ["Image", IMAGE_CREDITS],
-    ...VIDEO_SECONDS.flatMap((s) =>
-      (Object.keys(VIDEO_QUALITIES) as VideoQuality[]).map((q) => [`${VIDEO_QUALITIES[q].label} video · ${s}s`, videoCredits(q, s)] as [string, number]),
+    ...(Object.keys(VIDEO_MODELS) as VideoModel[]).flatMap((m) =>
+      [5, 10, 15].map((s) => [`${VIDEO_MODELS[m].label} video · ${s}s`, videoCredits(m, s)] as [string, number]),
     ),
-    ...TALK_SECONDS.map((s) => [`Talking video · up to ${s}s`, talkingCredits(s)] as [string, number]),
-    ...[30, 60, 90].map((s) => [`Full video with voice & captions · ${s}s`, storyCredits(s)] as [string, number]),
     ["Prompt helper message", AGENT_CREDITS],
   ];
   return (

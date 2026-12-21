@@ -28,9 +28,9 @@ const inter = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Zira — Create anything you can imagine",
+  title: "Zira — AI cartoon videos with your characters",
   description:
-    "Make original AI characters that look the same from every angle, then put them in images, videos and talking clips with natural voices.",
+    "Turn yourself or an original character into a cartoon, then make animated videos with voices, lip-sync and sound.",
   icons: { icon: "/icon.svg" },
 };
 

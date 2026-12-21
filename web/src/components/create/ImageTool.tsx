@@ -23,7 +23,7 @@ export function ImageTool({ initialRef, initialPrompt }: { initialRef?: string; 
 
   return (
     <div className="space-y-5">
-      <ToolHeader icon={<IconImage className="h-7 w-7" />} title="Image Generator" subtitle="Put your character in any scene." />
+      <ToolHeader icon={<IconImage className="h-7 w-7" />} title="Create image" subtitle="Your characters in any cartoon scene." />
       <Panel title="Your character" aside="Optional">
         <RefPicker value={ref} onChange={setRef} />
         {(ref.refId || ref.uploadUrl) && (

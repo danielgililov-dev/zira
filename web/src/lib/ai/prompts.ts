@@ -1,24 +1,37 @@
-/** Turns what the user typed into the prompt each model gets. Shared by every provider. */
+/** Turns what the user typed into the prompt each model gets. Shared by every provider. Zira makes 3D cartoons only. */
 
-export const CHARACTER_STYLES = {
-  cartoon3d: { label: "3D cartoon", prompt: "stylised 3D animated film character, soft global illumination, expressive big eyes, clean render" },
-  anime: { label: "Anime", prompt: "anime character design, clean cel shading, crisp line art" },
-  realistic: { label: "Realistic", prompt: "photorealistic character, natural skin texture, studio photography" },
-  comic: { label: "Comic", prompt: "bold comic book character design, ink outlines, flat vibrant colours" },
-} as const;
-export type CharacterStyle = keyof typeof CHARACTER_STYLES;
+/** The one look everything is made in. */
+export const CARTOON_STYLE =
+  "high-end 3D animated feature film style: stylised cartoon characters with big expressive eyes and appealing " +
+  "proportions, soft global illumination, rich colours, cinematic lighting, clean detailed render";
 
+/** Who the character starts as. "any" is fully described by the user. */
 export const CHARACTER_BASES = {
-  boy: { label: "Boy", prompt: "a young man" },
-  girl: { label: "Girl", prompt: "a young woman" },
+  boy: { label: "Boy", prompt: "a young boy, about 10 years old" },
+  girl: { label: "Girl", prompt: "a young girl, about 10 years old" },
+  teen: { label: "Teen", prompt: "a teenager" },
+  woman: { label: "Woman", prompt: "a young adult woman" },
+  man: { label: "Man", prompt: "a young adult man" },
+  grandma: { label: "Grandma", prompt: "a warm, friendly grandmother" },
+  grandpa: { label: "Grandpa", prompt: "a cheerful grandfather" },
   any: { label: "Custom", prompt: "" },
 } as const;
 export type CharacterBase = keyof typeof CHARACTER_BASES;
 
+/** For a character made from a photo: who the person is, if the user says so (otherwise the model judges). */
+export const PHOTO_AGES = {
+  auto: { label: "Auto", prompt: "" },
+  kid: { label: "Kid", prompt: "Show them as a child." },
+  teen: { label: "Teen", prompt: "Show them as a teenager." },
+  adult: { label: "Adult", prompt: "Show them as an adult." },
+  older: { label: "Older", prompt: "Show them as an older adult." },
+} as const;
+export type PhotoAge = keyof typeof PHOTO_AGES;
+
 export const ASPECTS = ["9:16", "1:1", "16:9"] as const;
 export type Aspect = (typeof ASPECTS)[number];
 
-/** ElevenLabs voice names as the TTS endpoint expects them (verify on the model page before going live). */
+/** ElevenLabs voice names (only used by the retired talking tool's old jobs). */
 export const VOICES = {
   Aria: "Warm, natural female",
   Roger: "Confident male",
@@ -29,22 +42,59 @@ export const VOICES = {
 } as const;
 export type Voice = keyof typeof VOICES;
 
-export function characterSheetPrompt(desc: string, base: CharacterBase, style: CharacterStyle) {
-  const who = [CHARACTER_BASES[base].prompt, desc].filter(Boolean).join(", ");
+const SHEET_LAYOUT =
+  "Character turnaround sheet, 16:9: five views side by side on a plain light grey studio background: front, front " +
+  "three-quarter, side profile, back, and a large head-and-shoulders close-up of the face on the right. Neutral " +
+  "standing pose, identical face, hairstyle, outfit, colours and proportions in every view. No text, no labels, no " +
+  "logos, no watermark.";
+
+export function characterSheetPrompt(desc: string, base: CharacterBase) {
+  const who = [CHARACTER_BASES[base]?.prompt, desc].filter(Boolean).join(", ");
+  return `${SHEET_LAYOUT} The character: ${who}. Original character, ${CARTOON_STYLE}.`;
+}
+
+/** A cartoon version of the person in the photo, as a turnaround sheet. */
+export function photoCharacterPrompt(changes: string, age: PhotoAge) {
   return (
-    `Character turnaround reference sheet of ${who}. ${CHARACTER_STYLES[style].prompt}. ` +
-    "One large full-body front view on the left, and smaller front three-quarter, side profile, back and rear " +
-    "three-quarter views on the right. Neutral standing pose, plain light grey studio background, identical face, " +
-    "hairstyle, outfit, colours and proportions in every view. No text, no logos, no watermark."
+    `Turn the person in the photo into an original 3D cartoon character who clearly resembles them: keep their face ` +
+    `shape, skin tone, eye colour, hairstyle, hair colour, facial hair, glasses and overall look, as if they were a ` +
+    `character in an animated film. ${PHOTO_AGES[age]?.prompt ?? ""} ` +
+    (changes ? `Changes: ${changes}. ` : "Keep their outfit from the photo, simplified. ") +
+    `${CARTOON_STYLE}. ${SHEET_LAYOUT}`
   );
 }
 
 export function imagePrompt(prompt: string, withCharacter: boolean) {
   return withCharacter
-    ? `Using the character from the reference sheet: ${prompt}. Keep their face, hairstyle, outfit and proportions exactly the same. Single scene, no text.`
-    : prompt;
+    ? `Using the character from the reference: ${prompt}. Keep their face, hairstyle, outfit and proportions exactly the same. Single scene, no text. ${CARTOON_STYLE}.`
+    : `${prompt}. Single scene, no text. ${CARTOON_STYLE}.`;
 }
 
-export function videoPrompt(prompt: string) {
-  return `${prompt}. Smooth natural motion, consistent character, cinematic camera.`;
+export interface VideoRef {
+  name: string | null; // a character's name, or null for a plain image
+  kind: "character" | "image";
+}
+
+/**
+ * The video prompt. References are numbered @Image1, @Image2… in the order they're sent; "@Name" in what the user
+ * typed is pointed at that character's image.
+ */
+export function videoPrompt(prompt: string, refs: VideoRef[]) {
+  let text = prompt;
+  const lines = refs.map((r, i) => {
+    const tag = `@Image${i + 1}`;
+    if (r.name) {
+      const esc = r.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      text = text.replace(new RegExp(`@${esc}(?![\\w(])`, "gi"), `${r.name} (${tag})`);
+    }
+    return r.kind === "character"
+      ? `${tag} is the character sheet of ${r.name ?? "a character"}: keep their face, hair, outfit and proportions exactly.`
+      : `${tag}${r.name ? ` (${r.name})` : ""} is a reference image (a place, prop or object to use as shown).`;
+  });
+  return (
+    `${text}\n\n` +
+    (lines.length ? `References: ${lines.join(" ")}\n` : "") +
+    `Style: ${CARTOON_STYLE}. A short animated scene with natural camera cuts, lively acting and sound: dialogue ` +
+    `with lip-sync, sound effects and ambience. No text, captions or watermark.`
+  );
 }

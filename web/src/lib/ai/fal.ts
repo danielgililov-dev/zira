@@ -2,8 +2,8 @@ import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { DATA_DIR } from "../datadir";
-import { characterSheetPrompt, imagePrompt, videoPrompt, type CharacterBase, type CharacterStyle } from "./prompts";
-import { startStory, pollStory } from "./story";
+import { VIDEO_MODELS, type VideoModel } from "../plans";
+import { characterSheetPrompt, imagePrompt, photoCharacterPrompt, videoPrompt, type CharacterBase, type PhotoAge, type VideoRef } from "./prompts";
 import type { Provider, StepResult } from "./types";
 
 /**
@@ -15,32 +15,18 @@ import type { Provider, StepResult } from "./types";
  */
 export const FAL_MODELS = {
   character: process.env.FAL_MODEL_CHARACTER || "fal-ai/nano-banana-pro",
+  characterFromPhoto: process.env.FAL_MODEL_CHARACTER_PHOTO || "fal-ai/nano-banana-pro/edit",
   image: process.env.FAL_MODEL_IMAGE || "fal-ai/nano-banana-2",
   imageWithRef: process.env.FAL_MODEL_IMAGE_EDIT || "fal-ai/nano-banana-2/edit",
-  videoStandard: process.env.FAL_MODEL_VIDEO_STANDARD || "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
-  videoPremium: process.env.FAL_MODEL_VIDEO_PREMIUM || "bytedance/seedance-2.0/fast/image-to-video",
-  tts: process.env.FAL_MODEL_TTS || "fal-ai/elevenlabs/tts/multilingual-v2",
-  avatar: process.env.FAL_MODEL_AVATAR || "fal-ai/kling-video/ai-avatar/v2/standard",
-  // Full video ("story")
-  storyPlanner: "fal-ai/any-llm",
-  storyPlannerModel: process.env.FAL_STORY_LLM || "anthropic/claude-sonnet-4.5",
-  sceneClip: process.env.FAL_MODEL_SCENE_CLIP || "fal-ai/minimax/hailuo-2.3-fast/standard/image-to-video",
-  // Full video shots: Veo 3.1 Lite makes each clip with its own sound (dialogue with lip-sync, sound effects).
-  shotClip: process.env.FAL_MODEL_SHOT_CLIP || "fal-ai/veo3.1/lite/image-to-video",
-  trimVideo: "fal-ai/workflow-utilities/trim-video",
-  music: process.env.FAL_MODEL_MUSIC || "cassetteai/music-generator", // $0.02 per minute of music
-  loudness: "fal-ai/ffmpeg-api/loudnorm",
-  compose: "fal-ai/ffmpeg-api/compose",
-  // Full video lines: Kling LipSync re-animates a silent Veo shot's mouth to the line read in the character's voice.
-  // Full video voices: a voice designed from a description, fixed as a speaker embedding, then every line read with it.
-  voiceDesign: process.env.FAL_MODEL_VOICE_DESIGN || "fal-ai/qwen-3-tts/voice-design/1.7b",
-  voiceClone: process.env.FAL_MODEL_VOICE_CLONE || "fal-ai/qwen-3-tts/clone-voice/1.7b",
-  designedVoice: process.env.FAL_MODEL_DESIGNED_VOICE || "fal-ai/qwen-3-tts/text-to-speech/1.7b",
-  lipsync: process.env.FAL_MODEL_LIPSYNC || "fal-ai/kling-video/lipsync/audio-to-video",
-  muxAudio: "fal-ai/ffmpeg-api/merge-audio-video",
-  joinVideos: "fal-ai/ffmpeg-api/merge-videos",
-  captions: "fal-ai/workflow-utilities/auto-subtitle",
 } as const;
+
+/** Each video model: the endpoint with references (characters / images) and the one without. */
+export const FAL_VIDEO: Record<VideoModel, { refs: string; text: string }> = {
+  kling: { refs: "fal-ai/kling-video/o3/standard/reference-to-video", text: "fal-ai/kling-video/o3/standard/text-to-video" },
+  flash480: { refs: "bytedance/seedance-2.5/flash/reference-to-video", text: "bytedance/seedance-2.5/flash/text-to-video" },
+  flash720: { refs: "bytedance/seedance-2.5/flash/reference-to-video", text: "bytedance/seedance-2.5/flash/text-to-video" },
+  seedance: { refs: "bytedance/seedance-2.5/reference-to-video", text: "bytedance/seedance-2.5/text-to-video" },
+};
 
 const QUEUE = "https://queue.fal.run";
 
@@ -99,63 +85,57 @@ export function firstUrl(result: Record<string, unknown>, field: "images" | "vid
 export const falProvider: Provider = {
   name: "fal",
 
-  async start(gen, { referenceUrl }): Promise<StepResult> {
-    const p = gen.params as Record<string, string | number>;
+  async start(gen, { referenceUrl, referenceUrls = [] }): Promise<StepResult> {
+    const p = gen.params as Record<string, unknown>;
     const ref = referenceUrl ? await publicUrl(referenceUrl) : null;
     let model: string;
     let input: Record<string, unknown>;
-    let step = "main";
     switch (gen.tool) {
       case "character":
-        model = FAL_MODELS.character;
-        input = {
-          prompt: characterSheetPrompt(gen.prompt, p.base as CharacterBase, p.style as CharacterStyle),
-          aspect_ratio: "16:9",
-          resolution: "1K", // pinned: 4K costs double
-          num_images: 1,
-        };
+        if (p.source === "photo") {
+          if (!ref) return { state: "failed", error: "A photo is required." };
+          model = FAL_MODELS.characterFromPhoto;
+          input = { prompt: photoCharacterPrompt(gen.prompt, p.age as PhotoAge), image_urls: [ref], aspect_ratio: "16:9", resolution: "1K", num_images: 1 };
+        } else {
+          model = FAL_MODELS.character;
+          input = { prompt: characterSheetPrompt(gen.prompt, p.base as CharacterBase), aspect_ratio: "16:9", resolution: "1K", num_images: 1 };
+        }
         break;
       case "image":
         model = ref ? FAL_MODELS.imageWithRef : FAL_MODELS.image;
         input = { prompt: imagePrompt(gen.prompt, Boolean(ref)), aspect_ratio: p.aspect, resolution: "1K", num_images: 1, ...(ref ? { image_urls: [ref] } : {}) };
         break;
-      case "video":
-        if (!ref) return { state: "failed", error: "A start image is required." };
-        model = p.quality === "premium" ? FAL_MODELS.videoPremium : FAL_MODELS.videoStandard;
-        input = { prompt: videoPrompt(gen.prompt), image_url: ref, duration: String(p.seconds), ...(p.quality === "premium" ? { resolution: "720p" } : {}) };
+      case "video": {
+        const key = p.model as VideoModel;
+        const m = VIDEO_MODELS[key];
+        if (!m) return { state: "failed", error: "Unknown video model." };
+        const urls = await Promise.all(referenceUrls.map(publicUrl));
+        model = urls.length ? FAL_VIDEO[key].refs : FAL_VIDEO[key].text;
+        input = {
+          prompt: videoPrompt(gen.prompt, (p.refs as VideoRef[] | undefined) ?? []),
+          duration: String(p.seconds),
+          aspect_ratio: p.aspect,
+          generate_audio: true,
+          ...(m.resolution ? { resolution: m.resolution } : {}),
+          ...(urls.length ? { image_urls: urls } : {}),
+        };
         break;
-      case "talking":
-        if (!ref) return { state: "failed", error: "A face image is required." };
-        model = FAL_MODELS.tts;
-        input = { text: gen.prompt, voice: p.voice };
-        step = "tts";
-        break;
-      case "story":
-        if (!ref) return { state: "failed", error: "A character or image is required." };
-        return startStory(gen, ref);
+      }
       default:
         return { state: "failed", error: `fal can't run ${gen.tool}` };
     }
     const job = await submit(model, input);
-    return { state: "running", provider_state: { step, model, job, ref } };
+    return { state: "running", provider_state: { step: "main", model, job } };
   },
 
   async poll(gen): Promise<StepResult> {
-    if (gen.tool === "story") return pollStory(gen);
-    const st = gen.provider_state as { step: string; model: string; job: Submitted; ref: string | null; lastPoll?: number };
+    const st = gen.provider_state as { model: string; job?: Submitted; lastPoll?: number };
+    if (!st.job) return { state: "failed", error: "This job was made by a tool that's been retired." };
     if (st.lastPoll && Date.now() - st.lastPoll < 3000) return { state: "running", provider_state: st };
     const c = await check(st.job);
     if ("failed" in c) return { state: "failed", error: c.failed };
     if (!c.done) return { state: "running", provider_state: { ...st, lastPoll: Date.now() } };
-
-    if (st.step === "tts") {
-      // Step 2 of a talking video: the voice is ready, now lip-sync the face to it.
-      const audio = firstUrl(c.result, "audio");
-      if (!audio) return { state: "failed", error: "The voice step returned no audio." };
-      const job = await submit(FAL_MODELS.avatar, { image_url: st.ref, audio_url: audio, prompt: "natural talking, subtle head movement" });
-      return { state: "running", provider_state: { step: "avatar", model: FAL_MODELS.avatar, job, ref: st.ref, audio } };
-    }
-    const isVideo = gen.tool === "video" || gen.tool === "talking";
+    const isVideo = gen.tool === "video";
     const url = firstUrl(c.result, isVideo ? "video" : "images");
     if (!url) return { state: "failed", error: "The model returned no file." };
     return { state: "done", output: { url, kind: isVideo ? "video" : "image" } };

@@ -8,11 +8,9 @@ import { Logo } from "./Logo";
 import { useMe } from "./MeProvider";
 
 export const NAV = [
-  { href: "/character", label: "Character" },
-  { href: "/image", label: "Image" },
   { href: "/video", label: "Video" },
-  { href: "/talking", label: "Talking" },
-  { href: "/story", label: "Full video" },
+  { href: "/character", label: "Characters" },
+  { href: "/image", label: "Image" },
   { href: "/explore", label: "Explore" },
   { href: "/plans", label: "Pricing" },
 ];

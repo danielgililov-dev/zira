@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { post } from "@/lib/client";
 import {
-  AGENT_CREDITS, CHARACTER_CREDITS, IMAGE_CREDITS, PLANS, PROJECT_CREDITS, talkingCredits, videoCredits, type Plan, type PlanKey,
+  AGENT_CREDITS, CHARACTER_CREDITS, IMAGE_CREDITS, PLANS, PROJECT_CREDITS, videoCredits, type Plan, type PlanKey,
 } from "@/lib/plans";
 import { IconCheck, IconChevron } from "./Icons";
 import { useMe } from "./MeProvider";
@@ -15,8 +15,7 @@ function makes(p: Plan) {
   return [
     `${n(CHARACTER_CREDITS)} characters (every angle)`,
     `${n(IMAGE_CREDITS)} images`,
-    `${n(videoCredits("standard", 5))} five-second videos (Standard) or ${n(videoCredits("premium", 5))} (Premium)`,
-    `${n(talkingCredits(10))} ten-second talking videos`,
+    `${n(videoCredits("flash480", 10))} ten-second videos on Seedance 2.5 Flash, or ${n(videoCredits("seedance", 10))} on Seedance 2.5`,
     `${n(AGENT_CREDITS)} prompt-helper messages`,
   ];
 }
@@ -97,7 +96,7 @@ export function PlanPicker({ onBack, compact = false }: { onBack?: () => void; c
               </span>
             </span>
           </li>
-          <li className="flex gap-3"><IconCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand" />Make characters, pictures and talking videos</li>
+          <li className="flex gap-3"><IconCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand" />Make cartoon characters, pictures and videos with sound</li>
           <li className="flex gap-3"><IconCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand" />Prompt helper included</li>
           <li className="flex gap-3"><IconCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand" />Save and download your creations</li>
         </ul>

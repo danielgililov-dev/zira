@@ -1,12 +1,13 @@
 import { CharacterTool } from "@/components/create/CharacterTool";
-import { ToolPage } from "@/components/ToolPage";
+import { str, ToolPage } from "@/components/ToolPage";
 
-export const metadata = { title: "Character Creator — Zira" };
+export const metadata = { title: "Characters — Zira" };
 
-export default function Page() {
+export default async function Page(props: PageProps<"/character">) {
+  const sp = await props.searchParams;
   return (
     <ToolPage>
-      <CharacterTool />
+      <CharacterTool fromPhoto={str(sp.from) === "photo"} />
     </ToolPage>
   );
 }

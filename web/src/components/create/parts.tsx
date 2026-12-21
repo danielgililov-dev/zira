@@ -164,7 +164,7 @@ export function ResultPanel({ gen, busy, error, children }: { gen: Generation | 
               <p className="mt-3 text-center font-semibold">{gen.provider_state.progress}</p>
             )}
             <p className="mt-3 text-center text-sm text-muted">
-              {gen?.tool === "story" ? "A full video takes a few minutes." : "This usually takes under a minute."} You can leave this page; it&apos;ll be in My creations.
+              {gen?.tool === "video" ? "Videos take a few minutes." : "This usually takes under a minute."} You can leave this page; it&apos;ll be in My creations.
             </p>
           </div>
         </div>
@@ -191,34 +191,49 @@ export function ResultPanel({ gen, busy, error, children }: { gen: Generation | 
   );
 }
 
-/** Choose what to animate or make talk: one of your characters or images, or an upload. */
-export function RefPicker({ value, onChange }: { value: { refId?: string; uploadUrl?: string }; onChange: (v: { refId?: string; uploadUrl?: string }) => void }) {
-  const { me } = useMe();
-  const [items, setItems] = useState<Generation[] | null>(null);
+/** Uploads one picture (png, jpeg or webp, up to 10 MB) and returns its URL. */
+export function useUpload() {
   const [uploading, setUploading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const file = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!me?.signedIn) return;
-    api<Generation[]>("/api/generations?status=succeeded")
-      .then((list) => setItems(list.filter((g) => g.output?.kind === "image")))
-      .catch(() => setItems([]));
-  }, [me?.signedIn]);
-
-  const upload = async (f: File) => {
+  const upload = async (f: File): Promise<string | null> => {
     setErr(null);
     setUploading(true);
     try {
       const fd = new FormData();
       fd.append("file", f);
       const { url } = await api<{ url: string }>("/api/upload", { method: "POST", body: fd });
-      onChange({ uploadUrl: url });
+      return url;
     } catch (e) {
       setErr((e as Error).message);
+      return null;
     } finally {
       setUploading(false);
     }
+  };
+  return { upload, uploading, err };
+}
+
+/** Your finished characters and images, for picking references. */
+function useMyPictures() {
+  const { me } = useMe();
+  const [items, setItems] = useState<Generation[] | null>(null);
+  useEffect(() => {
+    if (!me?.signedIn) return;
+    api<Generation[]>("/api/generations?status=succeeded")
+      .then((list) => setItems(list.filter((g) => g.output?.kind === "image")))
+      .catch(() => setItems([]));
+  }, [me?.signedIn]);
+  return items;
+}
+
+/** Choose what to animate or make talk: one of your characters or images, or an upload. */
+export function RefPicker({ value, onChange }: { value: { refId?: string; uploadUrl?: string }; onChange: (v: { refId?: string; uploadUrl?: string }) => void }) {
+  const items = useMyPictures();
+  const { upload: send, uploading, err } = useUpload();
+  const file = useRef<HTMLInputElement>(null);
+  const upload = async (f: File) => {
+    const url = await send(f);
+    if (url) onChange({ uploadUrl: url });
   };
 
   return (
@@ -258,6 +273,119 @@ export function RefPicker({ value, onChange }: { value: { refId?: string; upload
         <p className="mt-2 text-sm text-muted">No characters or images yet: create a character first, or upload a picture.</p>
       )}
       {err && <p className="mt-2 text-sm text-amber">{err}</p>}
+    </div>
+  );
+}
+
+export interface PickedRef {
+  /** A character or image from My creations. */
+  refId?: string;
+  /** A picture uploaded just for this video. */
+  uploadUrl?: string;
+  /** What the prompt calls it (@Name). Characters use their name, everything else Image1, Image2… */
+  name: string;
+  thumb: string;
+  kind: "character" | "image";
+}
+
+/** Pick up to `max` references for a video: your characters (up to `maxCharacters`), your images, or uploads. */
+export function MultiRefPicker({ value, onChange, max, maxCharacters }: {
+  value: PickedRef[];
+  onChange: (v: PickedRef[]) => void;
+  max: number;
+  maxCharacters: number;
+}) {
+  const items = useMyPictures();
+  const { upload, uploading, err } = useUpload();
+  const file = useRef<HTMLInputElement>(null);
+  const full = value.length >= max;
+  const characters = value.filter((r) => r.kind === "character").length;
+  const [note, setNote] = useState<string | null>(null);
+
+  const label = (kind: PickedRef["kind"], name: string | null, list: PickedRef[]) => {
+    if (kind === "character" && name) {
+      const base = name.replace(/[^\w]/g, "") || "Character";
+      let n = base;
+      for (let i = 2; list.some((r) => r.name === n); i++) n = `${base}${i}`;
+      return n;
+    }
+    let i = 1;
+    while (list.some((r) => r.name === `Image${i}`)) i++;
+    return `Image${i}`;
+  };
+
+  const toggle = (g: Generation) => {
+    setNote(null);
+    if (value.some((r) => r.refId === g.id)) return onChange(value.filter((r) => r.refId !== g.id));
+    const kind = g.tool === "character" ? "character" : "image";
+    if (full) return setNote(`Up to ${max} pictures per video.`);
+    if (kind === "character" && characters >= maxCharacters) return setNote(`Up to ${maxCharacters} characters per video.`);
+    onChange([...value, { refId: g.id, name: label(kind, g.name, value), thumb: g.output!.url, kind }]);
+  };
+
+  const add = async (f: File) => {
+    setNote(null);
+    const url = await upload(f);
+    if (url) onChange([...value, { uploadUrl: url, name: label("image", null, value), thumb: url, kind: "image" }]);
+  };
+
+  return (
+    <div>
+      <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
+        <button
+          onClick={() => (full ? setNote(`Up to ${max} pictures per video.`) : file.current?.click())}
+          className="grid h-32 w-24 shrink-0 place-items-center rounded-2xl border-2 border-dashed border-line text-center text-sm font-semibold transition hover:border-brand/60"
+        >
+          <span className="flex flex-col items-center gap-1 px-1 text-muted">
+            <IconUpload className="h-6 w-6" />
+            {uploading ? "Uploading…" : "Upload a place or prop"}
+          </span>
+        </button>
+        <input
+          ref={file}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          hidden
+          onChange={(e) => {
+            if (e.target.files?.[0]) add(e.target.files[0]);
+            e.target.value = "";
+          }}
+        />
+        {value.filter((r) => r.uploadUrl).map((r) => (
+          <button
+            key={r.uploadUrl}
+            onClick={() => onChange(value.filter((x) => x !== r))}
+            className="relative h-32 w-24 shrink-0 overflow-hidden rounded-2xl border-2 border-pink"
+            title="Remove"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={r.thumb} alt={r.name} className="h-full w-full object-cover" />
+            <span className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1.5 py-1 text-xs">@{r.name}</span>
+          </button>
+        ))}
+        {items?.map((g) => {
+          const picked = value.find((r) => r.refId === g.id);
+          return (
+            <button
+              key={g.id}
+              onClick={() => toggle(g)}
+              className={`relative h-32 w-24 shrink-0 overflow-hidden rounded-2xl border-2 transition ${picked ? "border-pink" : "border-transparent"}`}
+              title={g.name ?? g.prompt}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={g.output!.url} alt={g.name ?? g.prompt} className="h-full w-full object-cover" />
+              {picked && <span className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full btn-grad text-xs font-bold">✓</span>}
+              <span className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1.5 py-1 text-xs">
+                {picked ? `@${picked.name}` : g.name ?? (g.tool === "image" ? "Image" : "Character")}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {items && items.length === 0 && (
+        <p className="mt-2 text-sm text-muted">No characters yet. Make one first, or just describe everything in the prompt.</p>
+      )}
+      {(note || err) && <p className="mt-2 text-sm text-amber">{note ?? err}</p>}
     </div>
   );
 }

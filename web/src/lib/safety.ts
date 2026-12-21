@@ -12,6 +12,6 @@ export function checkPrompt(text: string): string | null {
   if (SEXUAL.test(text) && MINOR.test(text)) return "This request isn't allowed.";
   if (SEXUAL.test(text)) return "Zira doesn't make sexual or nude content.";
   if (VIOLENT.test(text)) return "Zira doesn't make graphic violence.";
-  if (REAL_PERSON.test(text)) return "Zira only makes original characters, not real or famous people. Describe your own character instead.";
+  if (REAL_PERSON.test(text)) return "Zira doesn't make celebrities or public figures. Use your own character, or a photo of yourself, instead.";
   return null;
 }
