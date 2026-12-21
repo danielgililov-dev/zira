@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IconArrow, IconPlay } from "../Icons";
 
 /** Example ideas. Swap in real Zira-made videos once generation is live (put files in public/examples). */
@@ -16,25 +16,73 @@ export const EXAMPLES = [
   { title: "Glow-up", tag: "Trend", prompt: "@Me walks into school in an old hoodie, spins, and the outfit transforms into a sparkling designer look as everyone gasps.", h: 300 },
 ];
 
-/** All ideas as a grid (the Story ideas page). */
-export function IdeaGrid() {
+function IdeaCard({ e }: { e: (typeof EXAMPLES)[number] }) {
   return (
-    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
-      {EXAMPLES.map((e) => (
-        <Link
-          key={e.title}
-          href={`/video?prompt=${encodeURIComponent(e.prompt)}`}
-          className="group relative flex aspect-[3/4] flex-col justify-end overflow-hidden rounded-[28px] border border-white/10 p-5 transition hover:-translate-y-0.5 hover:border-pink/40"
-          style={{ background: `radial-gradient(120% 80% at 30% 15%, hsl(${e.h} 70% 55% / .8), hsl(${(e.h + 60) % 360} 60% 16%) 72%)` }}
+    <Link
+      href={`/video?prompt=${encodeURIComponent(e.prompt)}`}
+      className="group relative flex aspect-[3/4] w-[calc((100%-(var(--n)-1)*1rem)/var(--n))] shrink-0 flex-col justify-end overflow-hidden rounded-[28px] border border-white/10 p-5 transition hover:border-pink/40"
+      style={{ background: `radial-gradient(120% 80% at 30% 15%, hsl(${e.h} 70% 55% / .8), hsl(${(e.h + 60) % 360} 60% 16%) 72%)` }}
+    >
+      <span className="absolute left-4 top-4 rounded-full border border-white/20 bg-black/50 px-3 py-1 text-xs font-bold backdrop-blur">{e.tag}</span>
+      <div className="font-display text-xl font-extrabold md:text-2xl">{e.title}</div>
+      <p className="mt-1 line-clamp-3 text-sm text-foreground/75">{e.prompt}</p>
+      <span className="mt-3 inline-flex w-fit items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-sm font-bold text-ink">
+        Use this idea <IconArrow className="h-4 w-4 transition group-hover:translate-x-0.5" />
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * The Story ideas page: 4 ideas in view (fewer on small screens), arrows step one at a time and loop through all of
+ * them. The list is drawn three times; after sliding into a copy, it jumps back to the middle one without animating.
+ */
+export function IdeaCarousel() {
+  const n = EXAMPLES.length;
+  const [index, setIndex] = useState(n);
+  const [animate, setAnimate] = useState(true);
+  const step = (d: number) => {
+    setAnimate(true);
+    setIndex((i) => i + d);
+  };
+  const settle = () => {
+    if (index < n || index >= 2 * n) {
+      setAnimate(false);
+      setIndex((i) => ((i % n) + n) % n + n);
+    }
+  };
+  useEffect(() => {
+    if (animate) return;
+    const id = requestAnimationFrame(() => setAnimate(true));
+    return () => cancelAnimationFrame(id);
+  }, [animate]);
+  const current = index % n;
+
+  return (
+    <div className="[--n:2] md:[--n:3] xl:[--n:4]">
+      <div className="overflow-hidden">
+        <div
+          onTransitionEnd={settle}
+          className={`flex gap-4 ${animate ? "transition-transform duration-500 ease-out" : ""}`}
+          style={{ transform: `translateX(calc(-${index} * ((100% - (var(--n) - 1) * 1rem) / var(--n) + 1rem)))` }}
         >
-          <span className="absolute left-4 top-4 rounded-full border border-white/20 bg-black/50 px-3 py-1 text-xs font-bold backdrop-blur">{e.tag}</span>
-          <div className="font-display text-xl font-extrabold md:text-2xl">{e.title}</div>
-          <p className="mt-1 line-clamp-3 text-sm text-foreground/75">{e.prompt}</p>
-          <span className="mt-3 inline-flex w-fit items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-sm font-bold text-ink">
-            Use this idea <IconArrow className="h-4 w-4 transition group-hover:translate-x-0.5" />
-          </span>
-        </Link>
-      ))}
+          {[...EXAMPLES, ...EXAMPLES, ...EXAMPLES].map((e, i) => <IdeaCard key={i} e={e} />)}
+        </div>
+      </div>
+      <div className="mt-6 flex items-center justify-between">
+        <button onClick={() => step(-1)} aria-label="Previous idea" className="grid h-14 w-14 rotate-180 place-items-center rounded-full border border-brand/40 bg-brand/10 transition hover:border-pink/60"><IconArrow /></button>
+        <div className="flex gap-2">
+          {EXAMPLES.map((e, i) => (
+            <button
+              key={e.title}
+              onClick={() => { setAnimate(true); setIndex(n + i); }}
+              aria-label={e.title}
+              className={`h-2 rounded-full transition-all ${i === current ? "btn-grad w-7" : "w-2 bg-white/20"}`}
+            />
+          ))}
+        </div>
+        <button onClick={() => step(1)} aria-label="Next idea" className="grid h-14 w-14 place-items-center rounded-full border border-brand/40 bg-brand/10 transition hover:border-pink/60"><IconArrow /></button>
+      </div>
     </div>
   );
 }

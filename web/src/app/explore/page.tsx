@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
-import { IdeaGrid } from "@/components/home/Gallery";
+import { IdeaCarousel } from "@/components/home/Gallery";
 import { IconArrow } from "@/components/Icons";
 import { VIDEO_MODELS } from "@/lib/plans";
 
@@ -22,7 +22,7 @@ export default function ExplorePage() {
         <div className="text-sm font-bold uppercase tracking-[.25em] text-brand">Templates</div>
         <h1 className="mt-2 font-display text-4xl font-extrabold tracking-tight md:text-6xl">Story <span className="text-gradient">ideas</span></h1>
         <p className="mb-8 mt-3 text-lg text-muted">Proven viral stories. Tap one, then swap in your characters with @mentions.</p>
-        <IdeaGrid />
+        <IdeaCarousel />
         <div className="mesh mt-14 rounded-3xl border border-white/10 p-7 md:p-10">
           <h2 className="font-display text-4xl font-extrabold leading-tight md:text-5xl">THE MODELS<br /><span className="text-gradient">BEHIND IT</span></h2>
           <p className="mt-4 max-w-xl text-lg text-foreground/80">Pick the model for each video: better models cost more credits. One plan, one credit balance.</p>
