@@ -148,3 +148,11 @@ textarea::placeholder, input::placeholder { color: rgba(161, 161, 173, .75); }
   50% { opacity: .9; transform: translateX(-50%) scaleX(1.12); }
 }
 @media (prefers-reduced-motion: reduce) { .z-float, .z-glow { animation: none; } }
+
+/* Home wordmark: extruded, glowing letters. */
+.wordmark-glow {
+  filter: drop-shadow(0 .05em 0 #5b47c9) drop-shadow(0 0 .22em rgba(192, 110, 224, .55)) drop-shadow(0 0 .6em rgba(242, 96, 158, .25));
+}
+.headline-glow {
+  filter: drop-shadow(0 .04em 0 rgba(120, 50, 120, .9)) drop-shadow(0 0 .35em rgba(242, 96, 158, .45));
+}

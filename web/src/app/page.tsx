@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { AgentBox } from "@/components/create/AgentBox";
 import { Footer } from "@/components/Footer";
 import { FAQ } from "@/components/home/FAQ";
 import { Gallery } from "@/components/home/Gallery";
 import { StartCards } from "@/components/home/StartCards";
 import { IconArrow, IconBolt, IconFilm, IconLayers, IconSparkle, IconUser, IconWave } from "@/components/Icons";
-import { PROJECT_CREDITS, PLANS } from "@/lib/plans";
+import { PROJECT_CREDITS, PLANS, SIGNUP_CREDITS } from "@/lib/plans";
 
 const MODELS = ["Seedance 2.5", "Seedance 2.5 Flash", "Kling O3", "Nano Banana Pro", "Claude"];
 
@@ -24,50 +23,39 @@ export default function Home() {
       <main className="flex-1 pb-20">
         {/* Hero */}
         <section className="relative overflow-hidden">
-          <div className="bg-grid pointer-events-none absolute inset-0" />
-          <div className="pointer-events-none absolute left-1/2 top-[-240px] h-[560px] w-[1000px] -translate-x-1/2 rounded-full bg-[#8183f4]/20 blur-[140px]" />
-          <div className="relative mx-auto flex max-w-5xl flex-col items-center px-4 pb-10 pt-12 text-center md:pt-20">
-            <div className="mb-5 flex items-center gap-2 text-sm text-muted">
-              <span className="text-amber" aria-hidden>✦✦✦</span>
-              AI cartoon videos starring your characters
-            </div>
+          <div className="bg-grid pointer-events-none absolute inset-0 opacity-60" />
+          <div className="pointer-events-none absolute left-1/2 top-[-200px] h-[620px] w-[1100px] -translate-x-1/2 rounded-full bg-[#8183f4]/20 blur-[150px]" />
+          <div className="pointer-events-none absolute left-1/2 top-[120px] h-[340px] w-[640px] -translate-x-[20%] rounded-full bg-[#f2609e]/15 blur-[120px]" />
+          <div className="relative mx-auto flex max-w-5xl flex-col items-center px-4 pb-16 pt-10 text-center md:pt-16">
             {/* Cinematic wordmark: the 3D ribbon Z floats as the first letter of "Zira". */}
             <h1 className="relative flex items-end font-fun text-[6rem] font-bold leading-[.8] md:text-[11rem]" aria-label="Zira">
               <span className="relative -mr-[.1em] inline-block h-[1.3em] w-[1.3em] shrink-0 self-center">
                 <span className="z-glow pointer-events-none absolute -bottom-[.08em] left-1/2 h-[.22em] w-[1.1em] rounded-[50%] bg-[radial-gradient(closest-side,rgba(253,180,60,.75),rgba(242,96,158,.45),transparent)] blur-[10px]" />
                 {/* eslint-disable-next-line @next/next/no-img-element -- static brand art */}
-                <img
-                  src="/brand/z-3d.webp"
-                  alt=""
-                  className="z-float relative h-full w-full select-none mix-blend-screen"
-                  draggable={false}
-                />
+                <img src="/brand/z-3d.webp" alt="" className="z-float relative h-full w-full select-none mix-blend-screen" draggable={false} />
               </span>
-              <span aria-hidden className="pb-[.12em]">
+              <span aria-hidden className="wordmark-glow pb-[.12em]">
                 ir<span className="text-gradient">a</span>
               </span>
             </h1>
-            <p className="mt-4 font-fun text-3xl font-semibold md:text-5xl">
-              Make <span className="text-gradient">cartoon videos</span> with your characters.
+            <p className="mt-6 font-fun text-5xl font-bold leading-[1.02] md:text-[5.5rem]">
+              Type a story.
+              <br />
+              <span className="headline-glow text-gradient">Star in it.</span>
             </p>
-            <p className="mt-4 max-w-2xl text-lg text-foreground/75">
-              Describe a character or turn yourself into one from a photo. Then type what happens and get an animated
-              scene with voices, lip-sync and sound. They look the same in every video.
-            </p>
-            <div className="mt-9 flex w-full justify-center">
-              <AgentBox />
+            <p className="mt-6 text-lg text-foreground/70 md:text-xl">Cartoon videos starring you, with voices and sound.</p>
+            <div className="mt-9 flex flex-col items-center gap-3 sm:flex-row">
+              <Link href="/character?from=photo" className="btn-grad flex items-center gap-2 rounded-full px-8 py-4 font-display text-lg shadow-[0_10px_40px_-8px_rgba(242,96,158,.6)]">
+                Turn me into a cartoon <IconArrow />
+              </Link>
+              <Link href="/video" className="flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-8 py-4 font-display text-lg font-bold backdrop-blur hover:bg-white/10">
+                Make a video
+              </Link>
             </div>
-            <p className="mt-3 text-sm text-muted">
-              The prompt helper is included with a plan. <Link href="/plans" className="underline">See plans</Link>
-            </p>
-            <div className="pill mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 rounded-3xl px-6 py-4 text-foreground/80">
-              {MODELS.map((m) => (
-                <span key={m} className="font-semibold">{m}</span>
-              ))}
+            <p className="mt-4 text-sm text-muted">Free to start: {SIGNUP_CREDITS} credits when you sign up</p>
+            <div className="mt-14 max-w-xs text-[11px] font-semibold uppercase leading-6 tracking-[.18em] text-muted/80 md:max-w-none md:text-xs md:tracking-[.25em]">
+              Powered by {MODELS.join(" · ")}
             </div>
-            <Link href="/home" className="mt-8 flex items-center gap-2 rounded-2xl border border-line px-6 py-3 font-display text-lg font-bold hover:bg-white/5">
-              Start creating <IconArrow />
-            </Link>
           </div>
         </section>
 
