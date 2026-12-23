@@ -30,8 +30,9 @@ export async function POST(req: NextRequest) {
       { status: 402 },
     );
   }
-  const charge = isOwner(user) ? 0 : AGENT_CREDITS;
   const live = agentLive();
+  // The free fallback helper (no Claude key yet) costs nothing, so it's free for the customer too.
+  const charge = isOwner(user) || !live ? 0 : AGENT_CREDITS;
   const gen = await store.createGeneration({
     user_id: user.id, tool: "agent", prompt: message, credits: charge, provider: live ? "agent" : "mock",
     params: { mode, ...(brief ? { brief } : {}), ...(live ? { cost_usd: COSTS.agentMessage } : {}) },

@@ -14,13 +14,8 @@ import {
   CharacterChips, Credits, FormCard, ImageRefs, Label, LatestResult, Library, ModelMenu, Pills, PromptField, ResultsCard,
   SettingsSection, ToolShell, useMyCreations,
 } from "./studio";
+import { exampleList } from "@/lib/examples";
 import { useGenerate } from "./useGenerate";
-
-const EXAMPLES = [
-  "@Nate opens a pizza box, freezes, and his jaw drops. Close-up: \"Who ate my pizza?!\" Cut to his dog licking its lips.",
-  "@Nate dribbles past three defenders in a packed stadium, slow-motion kick, the ball hits the net, the crowd roars and he slides on his knees.",
-  "Grandma whispers \"Don't tell your mum\" and hands @Nate a giant cookie. He takes a bite, eyes go wide, and he starts dancing.",
-];
 
 const SHAPE_NOTES: Record<Aspect, string> = { "9:16": "TikTok, Reels", "1:1": "Square", "16:9": "YouTube" };
 
@@ -111,7 +106,8 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
             onChange={setPrompt}
             max={VIDEO_PROMPT_MAX}
             mode="video"
-            examples={EXAMPLES}
+            examples={exampleList("video", refs.filter((r) => r.kind === "character").map((r) => r.name), length)}
+            context={`A ${length}-second ${aspect} video.${refs.length ? ` Characters/images: ${refs.map((r) => "@" + r.name).join(", ")}.` : ""}`}
             placeholder='Describe the scene, the action and what they say. Close-up: @Nate shouts "No way!"…'
             above={refs.length > 0 && (
               <div className="mb-2 flex flex-wrap gap-1.5">

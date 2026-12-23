@@ -415,7 +415,7 @@ export function Library({ items, onPick, emptyText, aspect = "aspect-[3/4]" }: {
 }
 
 /** The prompt box with its counter, the Prompt Assistant (improves what's typed) and an Example button. */
-export function PromptField({ label, value, onChange, max, placeholder, examples, mode, rows = 5, above }: {
+export function PromptField({ label, value, onChange, max, placeholder, examples, mode, rows = 5, above, context }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -425,12 +425,25 @@ export function PromptField({ label, value, onChange, max, placeholder, examples
   mode: "image" | "video";
   rows?: number;
   above?: React.ReactNode;
+  /** What the assistant should know: length, shape and the @names picked. */
+  context?: string;
 }) {
   const { ask, busy, error } = useAgent();
   const [suggestion, setSuggestion] = useState<string | null>(null);
-  const [ex, setEx] = useState(0);
+  // Examples come from a shuffled deck: every one is shown once before any repeats.
+  const deck = useRef<number[]>([]);
+  const nextExample = () => {
+    if (!examples.length) return;
+    if (!deck.current.length) {
+      deck.current = examples.map((_, i) => i).sort(() => Math.random() - 0.5);
+    }
+    let i = deck.current.pop()!;
+    if (examples[i] === value && deck.current.length) i = deck.current.pop()!;
+    onChange((examples[i] ?? examples[0]).slice(0, max));
+  };
   const improve = async () => {
-    const r = await ask(value.trim() || (mode === "video" ? "Give me a fun video idea for my character" : "Give me a fun picture idea for my character"), mode);
+    const idea = value.trim() || (mode === "video" ? "Surprise me with a fun, original story for my characters" : "Surprise me with a fun picture idea");
+    const r = await ask(context ? `${context}\n\n${idea}` : idea, mode);
     if (r?.prompt) setSuggestion(r.prompt);
   };
   return (
@@ -450,10 +463,7 @@ export function PromptField({ label, value, onChange, max, placeholder, examples
         </button>
         <button
           type="button"
-          onClick={() => {
-            onChange(examples[ex % examples.length].slice(0, max));
-            setEx((i) => i + 1);
-          }}
+          onClick={nextExample}
           className="rounded-full border border-line px-3.5 py-1.5 text-sm font-semibold text-muted transition hover:border-white/25 hover:text-white"
         >
           Example

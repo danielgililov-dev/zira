@@ -14,14 +14,8 @@ import {
   CharacterChips, Credits, FormCard, ImageRefs, Label, LatestResult, Library, ModelMenu, Pills, PromptField, ResultsCard,
   SettingsSection, ToolShell, useMyCreations,
 } from "./studio";
+import { exampleList } from "@/lib/examples";
 import { useGenerate } from "./useGenerate";
-
-const EXAMPLES = [
-  "@Nate blowing out candles on a huge birthday cake at a surprise party, friends cheering, warm string lights",
-  "@Nate leaning on a glossy red sports car on a sunny beach road, palm trees, golden hour",
-  "@Nate recording a podcast in a cosy studio, neon sign on the wall, big microphone, laughing",
-  "A tiny dragon chef flipping pancakes in a busy diner kitchen, steam and morning light",
-];
 
 const SHAPE_NOTES: Record<ImageAspect, string> = { "9:16": "Story", "4:5": "Post", "1:1": "Square", "16:9": "Wide" };
 
@@ -100,7 +94,8 @@ export function ImageTool({ initialRef, initialPrompt }: { initialRef?: string; 
             onChange={setPrompt}
             max={PROMPT_MAX}
             mode="image"
-            examples={EXAMPLES}
+            examples={exampleList("image", refs.filter((r) => r.kind === "character").map((r) => r.name))}
+            context={`A ${aspect} image.${refs.length ? ` References: ${refs.map((r) => "@" + r.name).join(", ")}.` : ""}`}
             placeholder="@Nate eating ramen on a rainy street at night, neon signs, steam rising…"
           />
 
