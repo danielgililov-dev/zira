@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useStudioLocked } from "./AppShell";
 import { IconCompass, IconFilm, IconHome, IconImage, IconUser } from "./Icons";
 
 const ITEMS = [
@@ -15,6 +16,7 @@ const ITEMS = [
 /** Phone-only tab bar, like an app. */
 export function BottomNav() {
   const pathname = usePathname();
+  if (useStudioLocked()) return null;
   return (
     <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0e0e13]/95 backdrop-blur-md lg:hidden">
       <div className="mx-auto grid max-w-lg grid-cols-5 items-end px-2 pt-2">

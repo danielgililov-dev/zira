@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AccountButton, CreditsPill } from "./Header";
 import { IconBolt, IconCompass, IconFilm, IconHome, IconImage, IconLayers, IconPlay, IconSparkle, IconUser } from "./Icons";
 import { Logo } from "./Logo";
 import { useMe } from "./MeProvider";
+import { PlanPicker } from "./PlanPicker";
 
 /** The server's guess at page load: is there a sign-in cookie? Used until /api/me answers, so there's no flash. */
 const SignedInHint = createContext(false);
@@ -94,12 +95,83 @@ function Sidebar() {
   );
 }
 
+/** Pages a signed-in account without a plan may still read. */
+const OPEN_WITHOUT_PLAN = ["/terms", "/privacy", "/refund", "/contact"];
+
+/** True while a signed-in account may not see the studio: still loading, or no active plan. */
+export function useStudioLocked() {
+  const inApp = useInApp();
+  const { me } = useMe();
+  if (!inApp) return false;
+  if (!me) return true;
+  return me.signedIn && !me.active && !me.owner;
+}
+
+/**
+ * Signed in but no active plan: no studio at all, only the plan picker (and sign out). Creating is also refused by the
+ * server without a plan; this keeps the studio itself out of reach. Returning from Stripe, it waits for the plan to land.
+ */
+function PlanGate() {
+  const { refresh } = useMe();
+  const paying = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("checkout") === "success";
+  useEffect(() => {
+    if (!paying) return;
+    const id = setInterval(() => void refresh(), 2500);
+    return () => clearInterval(id);
+  }, [paying, refresh]);
+  return (
+    <main className="relative flex min-h-screen flex-1 flex-col items-center px-4 pb-16 pt-8">
+      <div className="pointer-events-none absolute left-1/2 top-[-200px] -z-10 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-[#8183f4]/20 blur-[140px]" />
+      <div className="flex w-full max-w-xl items-center justify-between">
+        <Logo />
+        <form action="/auth/signout" method="post">
+          <button className="rounded-full border border-white/15 px-4 py-2 text-sm text-foreground/75 hover:bg-white/5 hover:text-white">Sign out</button>
+        </form>
+      </div>
+      <div className="mt-10 w-full max-w-xl">
+        {paying ? (
+          <div className="rounded-3xl border border-line bg-panel p-8 text-center">
+            <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-white/20 border-t-pink" />
+            <h1 className="mt-5 font-display text-2xl font-extrabold">Setting up your plan…</h1>
+            <p className="mt-2 text-muted">Payment received. Your studio opens in a few seconds.</p>
+          </div>
+        ) : (
+          <>
+            <h1 className="font-display text-4xl font-extrabold tracking-tight md:text-5xl">
+              Choose a plan to <span className="text-gradient">start creating</span>
+            </h1>
+            <p className="mb-8 mt-2 text-lg text-muted">Your studio opens as soon as you subscribe. Cancel anytime.</p>
+            <PlanPicker />
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+
 /** Wraps every page. Studio pages get the sidebar and a framed content area on big screens. */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const inApp = useInApp();
   const { openPlans, me } = useMe();
   const router = useRouter();
+  const locked = useStudioLocked();
+  const path = usePathname();
   if (!inApp) return <>{children}</>;
+  // Signed in: wait for the account before showing anything, so a planless account never glimpses the studio.
+  if (!me) return <div className="min-h-screen flex-1" />;
+  if (locked) {
+    if (!OPEN_WITHOUT_PLAN.some((p) => path.startsWith(p))) return <PlanGate />;
+    // Legal and contact pages: readable, but without the studio around them.
+    return (
+      <div className="flex flex-1 flex-col">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 pt-6">
+          <Logo />
+          <Link href="/home" className="rounded-full border border-white/15 px-4 py-2 text-sm text-foreground/75 hover:bg-white/5 hover:text-white">Choose a plan</Link>
+        </div>
+        {children}
+      </div>
+    );
+  }
   return (
     <>
       <Sidebar />

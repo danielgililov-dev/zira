@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Coin, IconMenu, IconUser, IconX } from "./Icons";
-import { useInApp } from "./AppShell";
+import { useInApp, useStudioLocked } from "./AppShell";
 import { Logo } from "./Logo";
 import { useMe } from "./MeProvider";
 
@@ -90,10 +90,12 @@ export function Header() {
   const [menu, setMenu] = useState(false);
   const inApp = useInApp();
   const pathname = usePathname();
+  const locked = useStudioLocked();
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- close the menu after navigating
     setMenu(false);
   }, [pathname]);
+  if (locked) return null;
   return (
     <header className={`sticky top-0 z-40 ${inApp ? "lg:hidden" : ""} border-b border-white/5 bg-[#0e0e13]/85 backdrop-blur-md`}>
       <nav className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-3 px-4 md:px-8">

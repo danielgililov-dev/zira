@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { FAQ } from "@/components/home/FAQ";
 import { IconArrow } from "@/components/Icons";
-import { PROJECT_CREDITS } from "@/lib/plans";
 
 export const metadata = { title: "Tutorial — Zira" };
 
@@ -24,7 +23,6 @@ export default function TutorialPage() {
         <h1 className="mt-4 text-center font-display text-5xl font-extrabold leading-tight tracking-tight">
           Make AI cartoon videos <span className="text-gradient">with your own character.</span>
         </h1>
-        <p className="mt-4 text-center text-lg text-muted">A character and a 10-second video costs {PROJECT_CREDITS} credits.</p>
         <ol className="mt-10 space-y-4">
           {STEPS.map(([t, d], i) => (
             <li key={t} className="flex gap-4 rounded-3xl border border-line bg-panel p-5">
