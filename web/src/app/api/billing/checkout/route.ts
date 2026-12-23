@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { loadProfile, hasActivePlan } from "@/lib/account";
-import { appUrl, getStripe, lookupKey } from "@/lib/billing";
+import { appUrl, getStripe, planPrice } from "@/lib/billing";
 import { PLAN_BY_KEY, type PlanKey } from "@/lib/plans";
 import { getSessionUser } from "@/lib/session";
 import { getStore } from "@/lib/store";
@@ -30,9 +30,7 @@ export async function POST(req: NextRequest) {
     await store.updateProfile(user.id, { stripe_customer_id: customer });
   }
 
-  const prices = await stripe.prices.list({ lookup_keys: [lookupKey(plan)], active: true, limit: 1 });
-  const price = prices.data[0];
-  if (!price) return NextResponse.json({ detail: "This plan isn't available yet (run scripts/stripe-setup.mjs)." }, { status: 503 });
+  const price = await planPrice(stripe, plan);
 
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type Stripe from "stripe";
 import { loadProfile } from "@/lib/account";
-import { getStripe, lookupKey, planFromLookupKey } from "@/lib/billing";
+import { getStripe, planPrice, planFromLookupKey } from "@/lib/billing";
 import { syncSubscription } from "@/lib/billing-sync";
 import { PLAN_BY_KEY, type PlanKey } from "@/lib/plans";
 import { getSessionUser } from "@/lib/session";
@@ -19,9 +19,7 @@ const LIVE = new Set(["active", "trialing", "past_due"]);
 const fail = (detail: string, status = 400) => NextResponse.json({ detail }, { status });
 
 async function priceFor(stripe: Stripe, plan: PlanKey) {
-  const prices = await stripe.prices.list({ lookup_keys: [lookupKey(plan)], active: true, limit: 1 });
-  const price = prices.data[0];
-  if (!price) throw new Error(`No active price for ${plan}`);
+  const price = await planPrice(stripe, plan);
   return price.id;
 }
 
