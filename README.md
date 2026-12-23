@@ -76,7 +76,7 @@ and follow the checklist below.
 
 Supabase, Stripe (test mode), Vercel and Google sign-in are already set up. Before charging real customers:
 
-1. **Videos on BytePlus (decided; code done 23 Dec 2026):** Seedance videos go to BytePlus ModelArk (about half
+1. **Videos on BytePlus (owner chose fal only, 23 Dec 2026; code kept, switched off):** Seedance videos go to BytePlus ModelArk (about half
    fal's price) whenever `BYTEPLUS_API_KEY` is set; Kling, images and characters stay on fal. Code:
    `web/src/lib/ai/byteplus.ts`. To finish: activate Dreamina-Seedance-2.5 and 2.5 Flash in the ModelArk console,
    check their model ids match `BYTEPLUS_MODELS` (or set `BYTEPLUS_MODEL_SEEDANCE` / `BYTEPLUS_MODEL_SEEDANCE_FLASH`),
