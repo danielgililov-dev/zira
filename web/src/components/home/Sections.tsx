@@ -121,17 +121,16 @@ export function HomePricing() {
   ];
   return (
     <>
-      <div className="grid items-end gap-5 md:grid-cols-3 md:gap-4">
+      <div className="grid items-start gap-5 md:grid-cols-3 md:gap-4">
         {PLANS.map((p, i) => {
           const top = i === PLANS.length - 1;
           const mid = i > 0 && !top;
           const { lead, items } = planPerks(i);
-          const cents = (perCredit(p) * 100).toFixed(1);
           return (
             <div
               key={p.key}
               className={`relative flex flex-col rounded-3xl p-[1.5px] transition ${
-                top ? "bg-grad shadow-[0_30px_90px_-25px_rgba(242,96,158,.75)] md:-my-4" : mid ? "bg-gradient-to-b from-brand/60 to-white/10" : "bg-white/10"
+                top ? "bg-grad shadow-[0_30px_90px_-25px_rgba(242,96,158,.75)]" : mid ? "bg-gradient-to-b from-brand/60 to-white/10 md:mt-8" : "bg-white/10 md:mt-16"
               }`}
             >
               {top && (
@@ -154,7 +153,6 @@ export function HomePricing() {
                   <span className="font-display text-4xl font-extrabold">${p.monthly}</span>
                   <span className="text-sm text-muted">per month</span>
                 </div>
-                <div className={`text-sm ${top ? "font-semibold text-amber" : "text-muted"}`}>{cents}¢ per credit</div>
 
                 <Link
                   href={`/plans?plan=${p.key}`}
