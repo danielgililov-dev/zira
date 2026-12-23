@@ -165,3 +165,11 @@ textarea::placeholder, input::placeholder { color: rgba(161, 161, 173, .75); }
 .wall-down { animation: wall-down 45s linear infinite; }
 .wall-x { animation: wall-x 40s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .wall-up, .wall-down, .wall-x { animation: none; } }
+
+/* Home: slow zoom on scene art, badges that pop in, a soft section kicker. */
+@keyframes kb { from { transform: scale(1.02) translateY(0); } to { transform: scale(1.14) translateY(-2%); } }
+.kb { animation: kb 9s ease-in-out infinite alternate; }
+@keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(.92); } to { opacity: 1; transform: none; } }
+.pop-in { opacity: 0; animation: pop-in .45s cubic-bezier(.2, .9, .3, 1.3) forwards; }
+.kicker { font-size: .72rem; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+@media (prefers-reduced-motion: reduce) { .kb { animation: none; } .pop-in { animation: none; opacity: 1; } }

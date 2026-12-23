@@ -10,7 +10,22 @@ const QA: [string, string][] = [
   ["Can I cancel?", "Anytime, from Plan & credits. Your plan stays active until the end of the month you paid for."],
 ];
 
-export function FAQ() {
+export function FAQ({ plain = false }: { plain?: boolean }) {
+  if (plain) {
+    return (
+      <div className="divide-y divide-white/10 border-y border-white/10">
+        {QA.map(([q, a]) => (
+          <details key={q} className="group py-5">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-lg font-bold">
+              {q}
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/10 text-lg transition group-open:rotate-45 group-open:bg-[#f2609e] group-open:text-black">+</span>
+            </summary>
+            <p className="mt-3 pr-10 leading-relaxed text-foreground/70">{a}</p>
+          </details>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="divide-y divide-white/10 rounded-3xl border border-line bg-panel">
       {QA.map(([q, a]) => (
