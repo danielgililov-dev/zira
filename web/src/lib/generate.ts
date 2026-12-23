@@ -9,7 +9,6 @@ import {
   clampSeconds, DEFAULT_VIDEO_MODEL, videoCredits, type ToolKey,
 } from "./plans";
 import { checkPrompt } from "./safety";
-import { BUSY_MESSAGE, underDailyCap } from "./spendcap";
 import { isOwner, type SessionUser } from "./session";
 import { getStore, type Generation } from "./store";
 
@@ -149,9 +148,8 @@ export async function startGeneration(user: SessionUser, c: Checked): Promise<Ge
   const provider = getProvider();
   const owner = isOwner(user);
   if (provider.name !== "mock") {
-    const cost = providerCost(c.tool, c.params);
-    if (!(await underDailyCap(cost))) throw new GenError(BUSY_MESSAGE, 503, "busy");
-    c.params.cost_usd = Math.round(cost * 10000) / 10000;
+    // What this costs us at the provider: kept for the owner's spending view.
+    c.params.cost_usd = Math.round(providerCost(c.tool, c.params) * 10000) / 10000;
   }
   const gen = await store.createGeneration({
     user_id: user.id, tool: c.tool, prompt: c.prompt, name: c.name, params: c.params,
