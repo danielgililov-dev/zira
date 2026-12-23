@@ -80,14 +80,33 @@ export function InMotion() {
 
 // ------------------------------------------------------------------ Pricing
 
-const PERKS = [
-  "Every tool on one credit balance",
-  "Characters saved for every video",
-  "Price shown before you create",
-  "Failed videos refunded",
-  "Prompt Assistant included",
-  "Cancel anytime",
-];
+const MAX_CREDITS = Math.max(...PLANS.map((p) => p.credits));
+const perCredit = (p: (typeof PLANS)[number]) => p.monthly / p.credits;
+
+/** Each plan steps up from the last: same tools everywhere, so the cards sell the real differences (amount and value). */
+function planPerks(i: number): { lead: string; items: string[] } {
+  const p = PLANS[i];
+  const shortVid = videoCredits("kling", 5);
+  const videos = Math.floor(p.credits / shortVid);
+  const images = Math.floor(p.credits / IMAGE_CREDITS);
+  if (i === 0) {
+    return {
+      lead: "Includes:",
+      items: [`${p.credits} credits every month`, `≈ ${videos} short videos or ${images} images`, "Every tool and every model", "Characters saved for every video", "Failed creations refunded"],
+    };
+  }
+  const prev = PLANS[i - 1];
+  const save = Math.round((1 - perCredit(p) / perCredit(PLANS[0])) * 100);
+  return {
+    lead: `Everything in ${prev.name}, plus:`,
+    items: [
+      `${(p.credits / PLANS[0].credits).toFixed(p.credits % PLANS[0].credits ? 1 : 0).replace(/\.0$/, "")}× the credits of ${PLANS[0].name}`,
+      `≈ ${videos} short videos or ${images} images`,
+      `${save}% less per credit than ${PLANS[0].name}`,
+      ...(i === PLANS.length - 1 ? ["Enough to post every day", "Best value per video"] : ["Room for a few videos a week"]),
+    ],
+  };
+}
 
 export function HomePricing() {
   const video = videoCredits(DEFAULT_VIDEO_MODEL, 10);
@@ -102,48 +121,69 @@ export function HomePricing() {
   ];
   return (
     <>
-      <div className="grid gap-4 md:grid-cols-3">
-        {PLANS.map((p) => (
-          <div
-            key={p.key}
-            className={`relative flex flex-col rounded-3xl p-[1.5px] ${p.recommended ? "bg-grad shadow-[0_20px_70px_-25px_rgba(242,96,158,.7)]" : "bg-white/10"}`}
-          >
-            {p.recommended && (
-              <span className="btn-grad absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide">Most popular</span>
-            )}
-            <div className="flex flex-1 flex-col rounded-[22px] bg-[#121218] p-6">
-              <div className="font-display text-2xl font-extrabold">{p.name}</div>
-              <div className="text-sm text-muted">{p.blurb}</div>
-              <div className="mt-5 rounded-2xl bg-white/[.04] p-4">
-                <div className="font-display text-4xl font-extrabold text-gradient">{p.credits.toLocaleString("en-US")}</div>
-                <div className="font-semibold">credits / month</div>
-                <div className="mt-1 text-sm text-muted">
-                  ≈ {Math.floor(p.credits / IMAGE_CREDITS)} images · ≈ {Math.floor(p.credits / video)} ten-second videos*
+      <div className="grid items-end gap-5 md:grid-cols-3 md:gap-4">
+        {PLANS.map((p, i) => {
+          const top = i === PLANS.length - 1;
+          const mid = i > 0 && !top;
+          const { lead, items } = planPerks(i);
+          const cents = (perCredit(p) * 100).toFixed(1);
+          return (
+            <div
+              key={p.key}
+              className={`relative flex flex-col rounded-3xl p-[1.5px] transition ${
+                top ? "bg-grad shadow-[0_30px_90px_-25px_rgba(242,96,158,.75)] md:-my-4" : mid ? "bg-gradient-to-b from-brand/60 to-white/10" : "bg-white/10"
+              }`}
+            >
+              {top && (
+                <span className="btn-grad absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide">Best value · most popular</span>
+              )}
+              <div className={`flex flex-1 flex-col rounded-[22px] p-6 ${top ? "bg-[#15131c] md:py-9" : mid ? "bg-[#121218]" : "bg-[#0f0f14]"}`}>
+                <div className={`font-display font-extrabold ${top ? "text-3xl" : "text-2xl"}`}>{p.name}</div>
+                <div className="text-sm text-muted">{p.blurb}</div>
+
+                <div className={`mt-5 font-display font-extrabold leading-none ${top ? "text-6xl text-gradient" : mid ? "text-5xl text-brand" : "text-5xl text-foreground/90"}`}>
+                  {p.credits.toLocaleString("en-US")}
+                </div>
+                <div className="mt-1 font-semibold">credits / month</div>
+                {/* How much you get, against the biggest plan */}
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/[.06]">
+                  <div className={`h-full rounded-full ${top ? "bg-grad" : mid ? "bg-brand" : "bg-white/40"}`} style={{ width: `${Math.max(8, (p.credits / MAX_CREDITS) * 100)}%` }} />
+                </div>
+
+                <div className="mt-5 flex items-baseline gap-1.5">
+                  <span className="font-display text-4xl font-extrabold">${p.monthly}</span>
+                  <span className="text-sm text-muted">per month</span>
+                </div>
+                <div className={`text-sm ${top ? "font-semibold text-amber" : "text-muted"}`}>{cents}¢ per credit</div>
+
+                <Link
+                  href={`/plans?plan=${p.key}`}
+                  className={`mt-5 flex items-center justify-center rounded-2xl py-3 font-display font-bold transition ${
+                    top ? "btn-grad py-3.5 text-lg" : mid ? "bg-white text-black hover:bg-white/90" : "border border-white/15 bg-white/5 hover:bg-white/10"
+                  }`}
+                >
+                  Get {p.name}
+                </Link>
+                <p className="mt-2 text-center text-xs text-muted">Billed monthly · cancel anytime</p>
+
+                <div className="mt-5 border-t border-white/10 pt-5">
+                  <div className="text-xs font-bold uppercase tracking-[.15em] text-muted">{lead}</div>
+                  <ul className="mt-3 space-y-2 text-sm text-foreground/85">
+                    {items.map((x) => (
+                      <li key={x} className="flex items-start gap-2">
+                        <IconCheck className={`mt-0.5 h-4 w-4 shrink-0 ${top ? "text-amber" : mid ? "text-brand" : "text-foreground/50"}`} />
+                        {x}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </div>
-              <div className="mt-5 flex items-baseline gap-1.5">
-                <span className="font-display text-4xl font-extrabold">${p.monthly}</span>
-                <span className="text-sm text-muted">per month</span>
-              </div>
-              <Link
-                href={`/plans?plan=${p.key}`}
-                className={`mt-4 flex items-center justify-center rounded-2xl py-3 font-display font-bold transition ${p.recommended ? "btn-grad" : "bg-white text-black hover:bg-white/90"}`}
-              >
-                Get {p.name}
-              </Link>
-              <p className="mt-2 text-center text-xs text-muted">Billed monthly · cancel anytime</p>
-              <ul className="mt-5 space-y-2 border-t border-white/10 pt-5 text-sm text-foreground/80">
-                {PERKS.map((x) => (
-                  <li key={x} className="flex items-center gap-2"><IconCheck className="h-4 w-4 shrink-0 text-pink" />{x}</li>
-                ))}
-              </ul>
-              <p className="mt-4 text-xs text-muted">All models included: Seedance 2.5, Seedance 2.5 Flash, Kling O3, Nano Banana, Seedream.</p>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
-      <div className="mt-5 rounded-3xl border border-white/10 bg-panel p-6 md:p-7">
+      <div className="mt-6 rounded-3xl border border-white/10 bg-panel p-6 md:mt-12 md:p-7">
         <h3 className="font-display text-2xl font-extrabold">What your credits make</h3>
         <div className="mt-4 grid gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
           {made.map(({ Icon, title, note, credits }) => (
@@ -158,14 +198,14 @@ export function HomePricing() {
           ))}
         </div>
         <p className="mt-4 text-xs text-muted">
-          * Ten-second videos on Seedance 2.5 Flash. The exact price is on the button before every creation, and failed
-          creations give your credits back.
+          Short video = 5 seconds on Kling O3 with sound. The exact price is on the button before every creation, and
+          failed creations give your credits back.
         </p>
       </div>
       <div className="mt-6 text-center">
         <Link href="/plans" className="text-gradient font-display font-bold">Compare plans and details →</Link>
         <p className="mx-auto mt-3 max-w-xl text-xs text-muted">
-          Prices in USD. Plans renew monthly until you cancel. Monthly credits don&apos;t roll over. See the{" "}
+          Prices in USD. Plans renew monthly until you cancel. Unused credits don&apos;t carry over to next month. See the{" "}
           <Link href="/terms" className="underline">Terms</Link> and <Link href="/refund" className="underline">Refund Policy</Link>.
         </p>
       </div>
