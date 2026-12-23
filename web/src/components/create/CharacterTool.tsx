@@ -139,11 +139,11 @@ export function CharacterTool({ fromPhoto = false }: { fromPhoto?: boolean }) {
               <Label aside="Clear and front-facing works best">Your photo</Label>
               <button
                 onClick={() => file.current?.click()}
-                className={`grid h-48 w-full place-items-center overflow-hidden rounded-2xl border-2 border-dashed transition ${photo ? "border-pink/70" : "border-line hover:border-brand/60"}`}
+                className={`relative grid w-full place-items-center overflow-hidden rounded-2xl border-2 ${photo ? "h-72 bg-ink" : "h-48"} border-dashed transition ${photo ? "border-pink/70" : "border-line hover:border-brand/60"}`}
               >
                 {photo ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={photo} alt="Your photo" className="h-full w-full object-contain" />
+                  <img src={photo} alt="Your photo" className="absolute inset-0 h-full w-full object-contain p-2" />
                 ) : (
                   <span className="flex flex-col items-center gap-2 text-sm font-semibold text-muted">
                     <IconUpload className="h-7 w-7" />
