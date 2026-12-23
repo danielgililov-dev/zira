@@ -96,7 +96,8 @@ export function videoPrompt(prompt: string, refs: VideoRef[]) {
   return (
     `${text}\n\n` +
     (lines.length ? `References: ${lines.join(" ")}\n` : "") +
-    `Style: ${CARTOON_STYLE}. A short animated scene with natural camera cuts, lively acting and sound: dialogue ` +
+    `Style: ${CARTOON_STYLE}. A short animated scene with natural camera cuts that mix wide shots with expressive ` +
+    `close-up reaction shots, warm cinematic lighting, shallow depth of field, lively acting and sound: dialogue ` +
     `with lip-sync, sound effects and ambience. No text, captions or watermark.`
   );
 }
