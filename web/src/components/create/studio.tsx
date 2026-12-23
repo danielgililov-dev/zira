@@ -25,7 +25,7 @@ export function Label({ children, aside }: { children: React.ReactNode; aside?: 
 }
 
 export function ToolShell({ left, right }: { left: React.ReactNode; right: React.ReactNode }) {
-  return <div className="grid gap-5 lg:grid-cols-[minmax(380px,460px)_1fr] lg:items-start">{left}{right}</div>;
+  return <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(380px,460px)_1fr] lg:items-start [&>*]:min-w-0">{left}{right}</div>;
 }
 
 /** The left card: header, optional tabs, a scrolling form and a pinned footer. */
@@ -38,7 +38,7 @@ export function FormCard({ icon, title, subtitle, top, children, footer }: {
   footer: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col rounded-[28px] border border-line bg-panel lg:sticky lg:top-4 lg:h-[calc(100dvh-120px)]">
+    <section className="flex min-w-0 flex-col rounded-[28px] border border-line bg-panel lg:sticky lg:top-4 lg:h-[calc(100dvh-120px)]">
       <div className="px-5 pt-5 md:px-6 md:pt-6">
         <div className="flex items-center gap-4">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-brand/40 bg-brand/10 text-brand">{icon}</span>
@@ -132,9 +132,9 @@ export function ModelMenu<K extends string>({ options, value, onChange, icon }: 
     <>
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">{icon}</span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2 whitespace-nowrap font-display font-bold">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-display font-bold">
           {o.label}
-          {o.badge && <span className="rounded-full bg-pink/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-pink">{o.badge}</span>}
+          {o.badge && <span className="whitespace-nowrap rounded-full bg-pink/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-pink">{o.badge}</span>}
         </span>
         <span className="block truncate text-sm text-muted">{o.note}</span>
       </span>

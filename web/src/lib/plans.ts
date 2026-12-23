@@ -21,7 +21,7 @@ export interface Plan {
 
 export const PLANS: Plan[] = [
   { key: "lite", name: "Lite", monthly: 9, credits: 120, blurb: "Try characters and short videos." },
-  { key: "starter", name: "Starter", monthly: 19, credits: 270, blurb: "For a few videos every week." },
+  { key: "starter", name: "Starter", monthly: 19, credits: 350, blurb: "For a few videos every week." },
   {
     key: "plus",
     name: "Plus",
@@ -173,3 +173,19 @@ export const AGENT_CREDITS = creditsFor(COSTS.agentMessage);
 export const PROJECT_CREDITS = CHARACTER_CREDITS + videoCredits(DEFAULT_VIDEO_MODEL, 10);
 
 export const PROMPT_MAX = 500;
+
+/** What one creation costs us at the AI provider, in USD (for the daily spending cap). */
+export function providerCost(tool: ToolKey, params: Record<string, unknown>): number {
+  switch (tool) {
+    case "character":
+      return COSTS.characterSheet;
+    case "image":
+      return imageCost(params.model as ImageModel, params.size as ImageSize);
+    case "video":
+      return VIDEO_MODELS[params.model as keyof typeof VIDEO_MODELS].perSec * Number(params.seconds);
+    case "agent":
+      return COSTS.agentMessage;
+    default:
+      return 0;
+  }
+}

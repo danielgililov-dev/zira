@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { checkAccess, loadProfile } from "@/lib/account";
 import { refund } from "@/lib/generate";
-import { askAgent, readBrief, type AgentMode, type AgentTurn } from "@/lib/ai/agent";
-import { AGENT_CREDITS } from "@/lib/plans";
+import { agentLive, askAgent, readBrief, type AgentMode, type AgentTurn } from "@/lib/ai/agent";
+import { AGENT_CREDITS, COSTS } from "@/lib/plans";
+import { BUSY_MESSAGE, underDailyCap } from "@/lib/spendcap";
 import { checkPrompt } from "@/lib/safety";
 import { isOwner, getSessionUser } from "@/lib/session";
 import { getStore } from "@/lib/store";
@@ -31,7 +32,12 @@ export async function POST(req: NextRequest) {
     );
   }
   const charge = isOwner(user) ? 0 : AGENT_CREDITS;
-  const gen = await store.createGeneration({ user_id: user.id, tool: "agent", prompt: message, params: { mode, ...(brief ? { brief } : {}) }, credits: charge, provider: "agent" });
+  const live = agentLive();
+  if (live && !(await underDailyCap(COSTS.agentMessage))) return NextResponse.json({ detail: BUSY_MESSAGE, code: "busy" }, { status: 503 });
+  const gen = await store.createGeneration({
+    user_id: user.id, tool: "agent", prompt: message, credits: charge, provider: live ? "agent" : "mock",
+    params: { mode, ...(brief ? { brief } : {}), ...(live ? { cost_usd: COSTS.agentMessage } : {}) },
+  });
   if (charge) {
     const spent = await store.spend(user.id, charge, "generation:agent", `gen:${gen.id}`);
     if (spent.balance < 0) {

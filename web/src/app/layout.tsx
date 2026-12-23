@@ -38,11 +38,26 @@ const inter = localFont({
   display: "swap",
 });
 
+const SITE_URL = process.env.NEXT_PUBLIC_APP_URL || "https://zira-web-two.vercel.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Zira — AI cartoon videos with your characters",
   description:
     "Turn yourself or an original character into a cartoon, then make animated videos with voices, lip-sync and sound.",
   icons: { icon: [{ url: "/favicon-64.png", type: "image/png" }], apple: "/apple-icon.png" },
+  openGraph: {
+    type: "website",
+    siteName: "Zira",
+    title: "Zira — Your idea. Now a cartoon.",
+    description: "AI cartoon videos starring you or your own characters, with voices and sound.",
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Zira — Your idea. Now a cartoon.",
+    description: "AI cartoon videos starring you or your own characters, with voices and sound.",
+  },
 };
 
 export const viewport: Viewport = { themeColor: "#0c0c10", width: "device-width", initialScale: 1 };

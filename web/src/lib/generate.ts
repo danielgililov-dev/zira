@@ -4,10 +4,12 @@ import { getProvider } from "./ai";
 import { AGES, ASPECTS, CHARACTER_BASES, type VideoRef } from "./ai/prompts";
 import { persistOutput } from "./files";
 import {
+  providerCost,
   CHARACTER_CREDITS, DEFAULT_IMAGE_MODEL, IMAGE_ASPECTS, IMAGE_MODELS, IMAGE_REFS_MAX, imageCredits, pickImageSize, PROMPT_MAX, VIDEO_CHARACTERS_MAX, VIDEO_MODELS, VIDEO_PROMPT_MAX, VIDEO_REFS_MAX,
   clampSeconds, DEFAULT_VIDEO_MODEL, videoCredits, type ToolKey,
 } from "./plans";
 import { checkPrompt } from "./safety";
+import { BUSY_MESSAGE, underDailyCap } from "./spendcap";
 import { isOwner, type SessionUser } from "./session";
 import { getStore, type Generation } from "./store";
 
@@ -146,6 +148,11 @@ export async function startGeneration(user: SessionUser, c: Checked): Promise<Ge
   if (c.tool === "video") c.params.refs = refs;
   const provider = getProvider();
   const owner = isOwner(user);
+  if (provider.name !== "mock") {
+    const cost = providerCost(c.tool, c.params);
+    if (!(await underDailyCap(cost))) throw new GenError(BUSY_MESSAGE, 503, "busy");
+    c.params.cost_usd = Math.round(cost * 10000) / 10000;
+  }
   const gen = await store.createGeneration({
     user_id: user.id, tool: c.tool, prompt: c.prompt, name: c.name, params: c.params,
     credits: owner ? 0 : c.credits, provider: provider.name,

@@ -76,6 +76,12 @@ export interface Store {
   getGeneration(userId: string, id: string): Promise<Generation | null>;
   listGenerations(userId: string, opts?: { tool?: ToolKey; status?: GenStatus; limit?: number }): Promise<Generation[]>;
   deleteGeneration(userId: string, id: string): Promise<void>;
+  /** USD sent to paid AI providers since this time (generations that weren't refunded). */
+  providerSpendSince(sinceIso: string): Promise<number>;
+}
+
+function sumCost(rows: { params: unknown }[]) {
+  return rows.reduce((t, r) => t + (Number((r.params as { cost_usd?: number } | null)?.cost_usd) || 0), 0);
 }
 
 // ------------------------------------------------------------------ Supabase (production)
@@ -114,6 +120,16 @@ class SupabaseStore implements Store {
     });
     if (error) throw error;
     return data as number;
+  }
+  async providerSpendSince(sinceIso: string) {
+    const { data, error } = await this.db
+      .from("generations")
+      .select("params")
+      .gte("created_at", sinceIso)
+      .neq("provider", "mock")
+      .eq("refunded", false);
+    if (error) throw error;
+    return sumCost(data ?? []);
   }
   async createGeneration(g: NewGeneration) {
     const { data, error } = await this.db.from("generations").insert(g).select("*").single();
@@ -257,6 +273,10 @@ class FileStore implements Store {
       Object.assign(g, patch, { updated_at: new Date().toISOString() });
       return { ...g };
     });
+  }
+  async providerSpendSince(sinceIso: string) {
+    const d = await this.read();
+    return sumCost(d.generations.filter((g) => g.created_at >= sinceIso && g.provider !== "mock" && !g.refunded));
   }
   updateGenerationIf(id: string, updatedAt: string, patch: Partial<Generation>) {
     return this.tx((d) => {

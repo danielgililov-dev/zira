@@ -60,7 +60,7 @@ export function IdeaCarousel() {
   }, [animate]);
 
   return (
-    <div className="[--n:2] md:[--n:3] xl:[--n:4]">
+    <div className="[--n:1] sm:[--n:2] md:[--n:3] xl:[--n:4]">
       <div className="overflow-hidden">
         <div
           onTransitionEnd={settle}

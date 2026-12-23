@@ -40,6 +40,8 @@ A character plus a 5-second Standard video = 36 credits, so Plus covers 33 of th
 ## Safety and money rules built in
 
 - **No paid AI calls** unless `ZIRA_AI_LIVE=1` *and* the key is set. Otherwise a free mock returns labelled previews.
+- **Daily spending cap:** `ZIRA_DAILY_SPEND_CAP_USD` (default $25) is the most Zira sends to AI providers per UTC day;
+  past it new creations are refused before any credits are taken, and an alert goes to `ZIRA_ALERT_WEBHOOK` at 80% and 100%.
 - Prices are computed on the server; the browser never sends a price.
 - Credits are taken before a job starts and refunded automatically (to the bucket they came from) if it fails.
 - Generating needs an active plan (like Tezu). New accounts start with 0 credits.
