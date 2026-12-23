@@ -56,7 +56,7 @@ export function CharacterTool({ fromPhoto = false }: { fromPhoto?: boolean }) {
   const [picked, setPicked] = useState<Generation | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const { upload: send, uploading, err: upErr } = useUpload();
-  const { gen, busy, error, run } = useGenerate();
+  const { gen, busy, error, run } = useGenerate("character");
   const mine = useMyCharacters(gen?.status);
 
   const ready = source === "photo" ? Boolean(photo) && consent : Boolean(desc.trim());
@@ -214,7 +214,7 @@ export function CharacterTool({ fromPhoto = false }: { fromPhoto?: boolean }) {
       </section>
 
       {/* Right: the latest character, or the user's library. */}
-      <section className="flex min-h-[520px] flex-col rounded-[28px] border border-line bg-panel lg:h-[calc(100dvh-120px)]">
+      <section data-results className="flex min-h-[520px] scroll-mt-4 flex-col rounded-[28px] border border-line bg-panel lg:h-[calc(100dvh-120px)]">
         <div className="flex gap-2 border-b border-line p-4">
           {(["latest", "mine"] as View[]).map((v) => (
             <button

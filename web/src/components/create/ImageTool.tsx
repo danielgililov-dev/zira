@@ -36,7 +36,7 @@ export function ImageTool({ initialRef, initialPrompt }: { initialRef?: string; 
   const [refs, setRefs] = useState<PickedRef[]>([]);
   const [view, setView] = useState<View>("latest");
   const [picked, setPicked] = useState<Generation | null>(null);
-  const { gen, busy, error, run } = useGenerate();
+  const { gen, busy, error, run } = useGenerate("image");
   const mine = useMyCreations("image", gen?.status);
   const realSize = pickImageSize(model, size);
   const credits = imageCredits(model, realSize);

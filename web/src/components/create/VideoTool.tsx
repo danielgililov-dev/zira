@@ -35,7 +35,7 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
   const [refs, setRefs] = useState<PickedRef[]>([]);
   const [view, setView] = useState<View>("latest");
   const [picked, setPicked] = useState<Generation | null>(null);
-  const { gen, busy, error, run } = useGenerate();
+  const { gen, busy, error, run } = useGenerate("video");
   const mine = useMyCreations("video", gen?.status);
   const m = VIDEO_MODELS[model];
   const family = familyOf(model);
