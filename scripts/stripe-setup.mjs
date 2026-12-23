@@ -19,7 +19,7 @@ const stripe = new Stripe(key);
 // Keep in step with web/src/lib/plans.ts. Amounts in cents, billed monthly.
 const PLANS = [
   { plan: "lite", name: "Zira Lite", credits: 120, amount: 900 },
-  { plan: "starter", name: "Zira Starter", credits: 270, amount: 1900 },
+  { plan: "starter", name: "Zira Starter", credits: 350, amount: 1900 },
   { plan: "plus", name: "Zira Plus", credits: 1200, amount: 5900 },
 ];
 
