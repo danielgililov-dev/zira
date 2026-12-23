@@ -174,15 +174,25 @@ export const PROJECT_CREDITS = CHARACTER_CREDITS + videoCredits(DEFAULT_VIDEO_MO
 
 export const PROMPT_MAX = 500;
 
-/** What one creation costs us at the AI provider, in USD (for the daily spending cap). */
-export function providerCost(tool: ToolKey, params: Record<string, unknown>): number {
+/**
+ * BytePlus's Seedance prices per second (from its published per-token examples, December 2026; Flash 480p is an
+ * estimate). Recorded per job for the owner's spending view. Credits still use the fal prices above until BytePlus
+ * is confirmed with a test video; then lower VIDEO_MODELS[...].perSec to these and re-run the margin check.
+ */
+export const BYTEPLUS_PER_SEC: Partial<Record<VideoModel, number>> = { seedance: 0.231, flash720: 0.152, flash480: 0.07 };
+
+/** What one creation costs us at the AI provider, in USD (saved on each job). */
+export function providerCost(tool: ToolKey, params: Record<string, unknown>, provider = "fal"): number {
   switch (tool) {
     case "character":
       return COSTS.characterSheet;
     case "image":
       return imageCost(params.model as ImageModel, params.size as ImageSize);
-    case "video":
-      return VIDEO_MODELS[params.model as keyof typeof VIDEO_MODELS].perSec * Number(params.seconds);
+    case "video": {
+      const model = params.model as VideoModel;
+      const perSec = (provider === "byteplus" && BYTEPLUS_PER_SEC[model]) || VIDEO_MODELS[model].perSec;
+      return perSec * Number(params.seconds);
+    }
     case "agent":
       return COSTS.agentMessage;
     default:

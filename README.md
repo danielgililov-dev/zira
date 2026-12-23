@@ -76,11 +76,12 @@ and follow the checklist below.
 
 Supabase, Stripe (test mode), Vercel and Google sign-in are already set up. Before charging real customers:
 
-1. **Videos on BytePlus (decided, do this before launch):** buy Seedance straight from BytePlus (ByteDance's
-   own cloud) instead of through fal. It was about half fal's price (10 s Seedance 2.5: ~$2.31 vs ~$4.73).
-   Re-check current prices and that Seedance 2.5 is offered first; if the gap is small, stay on fal. Add a
-   BytePlus provider for the Seedance models only (Kling and images stay on fal), then rebalance plan credits
-   (`web/src/lib/plans.ts`, `node scripts/check-margins.mjs`) so each plan gives more videos at the same margin.
+1. **Videos on BytePlus (decided; code done 23 Dec 2026):** Seedance videos go to BytePlus ModelArk (about half
+   fal's price) whenever `BYTEPLUS_API_KEY` is set; Kling, images and characters stay on fal. Code:
+   `web/src/lib/ai/byteplus.ts`. To finish: activate Dreamina-Seedance-2.5 and 2.5 Flash in the ModelArk console,
+   check their model ids match `BYTEPLUS_MODELS` (or set `BYTEPLUS_MODEL_SEEDANCE` / `BYTEPLUS_MODEL_SEEDANCE_FLASH`),
+   add the key in Vercel, run one paid test video (owner's OK), then lower `VIDEO_MODELS[...].perSec` to
+   `BYTEPLUS_PER_SEC` in `web/src/lib/plans.ts` and re-run `node scripts/check-margins.mjs`.
 2. **AI (after approval):** check model ids and prices, update `COSTS` / `VIDEO_MODELS` in `web/src/lib/plans.ts`
    and re-run the margin check, add `ANTHROPIC_API_KEY`, then set `ZIRA_AI_LIVE=1`. Set a spending limit first.
 3. **Stripe live:** business and bank details, `STRIPE_SECRET_KEY=sk_live_... node scripts/stripe-setup.mjs`,
