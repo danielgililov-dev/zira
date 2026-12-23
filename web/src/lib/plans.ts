@@ -59,7 +59,7 @@ export type ToolKey = "character" | "image" | "video" | "talking" | "story" | "a
  */
 export const COSTS = {
   characterSheet: 0.15, // Nano Banana Pro (and its edit endpoint, for "from a photo"): $0.15/image at 1K (4K is double: never requested)
-  agentMessage: 0.04, // Claude Opus 5.6 ($4 in / $20 out per million tokens): worst case, max_tokens 1200 + capped history
+  agentMessage: 0.06, // Claude Opus 5.6 ($4 in / $20 out per million tokens): worst case, max_tokens 2500 + capped history
 } as const;
 
 /**
