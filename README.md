@@ -96,3 +96,6 @@ Supabase, Stripe (test mode), Vercel and Google sign-in are already set up. Befo
    `web/src/lib/alert.ts` (needs `ZIRA_ALERT_WEBHOOK`, a Discord or Slack webhook). Users are already refunded.
 10. **Owner spending page:** this month's AI cost (from each generation's provider cost) next to revenue, so
     profit and fal burn rate are visible at a glance.
+11. **Finish abandoned jobs on the server (needs Vercel Pro):** a job only moves forward while someone has its page
+    (or Creations) open. Add a Vercel cron, e.g. every 5 minutes, that refreshes running jobs older than a minute, so
+    a video finishes (or is refunded) even if the customer closes the app for good.
