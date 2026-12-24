@@ -193,6 +193,8 @@ export const PROMPT_MAX = 500;
  * is confirmed with a test video; then lower VIDEO_MODELS[...].perSec to these and re-run the margin check.
  */
 export const BYTEPLUS_PER_SEC: Partial<Record<VideoModel, number>> = { seedance: 0.231, flash720: 0.152, flash480: 0.07 };
+/** OpenRouter (Dec 2026 list price, audio included): the same as BytePlus. */
+export const OPENROUTER_PER_SEC: Partial<Record<VideoModel, number>> = { seedance: 0.231, flash720: 0.1512, flash480: 0.0673 };
 
 /** What one creation costs us at the AI provider, in USD (saved on each job). */
 export function providerCost(tool: ToolKey, params: Record<string, unknown>, provider = "fal"): number {
@@ -203,7 +205,7 @@ export function providerCost(tool: ToolKey, params: Record<string, unknown>, pro
       return imageCost(params.model as ImageModel, params.size as ImageSize);
     case "video": {
       const model = params.model as VideoModel;
-      const perSec = (provider === "byteplus" && BYTEPLUS_PER_SEC[model]) || VIDEO_MODELS[model].perSec;
+      const perSec = (provider === "byteplus" && BYTEPLUS_PER_SEC[model]) || (provider === "openrouter" && OPENROUTER_PER_SEC[model]) || VIDEO_MODELS[model].perSec;
       return perSec * Number(params.seconds);
     }
     case "agent":
