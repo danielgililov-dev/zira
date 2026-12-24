@@ -107,7 +107,8 @@ export function ImageTool({ initialRef, initialPrompt }: { initialRef?: string; 
             max={PROMPT_MAX}
             mode="image"
             examples={exampleList("image", refs.filter((r) => r.kind === "character").map((r) => r.name))}
-            context={`A ${aspect} image.${refs.length ? ` References: ${refs.map((r) => "@" + r.name).join(", ")}.` : ""}`}
+            names={refs.filter((r) => r.kind === "character").map((r) => r.name)}
+            aspect={aspect}
             placeholder={`${lead ? `@${lead}` : "A girl"} eating ramen on a rainy street at night, neon signs, steam rising…`}
           />
 

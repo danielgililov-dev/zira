@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api, download, type Generation } from "@/lib/client";
+import { BRIEF_MOODS, BRIEF_SCENES, BRIEF_SHAPES, type Brief } from "@/lib/brief";
 import { AGENT_CREDITS } from "@/lib/plans";
 import { Coin, IconCheck, IconChevron, IconDownload, IconPlus, IconSparkle, IconUser, IconX } from "../Icons";
 import { useMe } from "../MeProvider";
@@ -56,14 +57,19 @@ export function FormCard({ icon, title, subtitle, top, children, footer }: {
 }
 
 /** A row of equal buttons, one selected. Used for tabs and small choices. */
-export function Pills<T extends string | number>({ options, value, onChange, big = false }: {
+export function Pills<T extends string | number>({ options, value, onChange, big = false, cols }: {
   options: { value: T; label: React.ReactNode; note?: React.ReactNode }[];
   value: T;
   onChange: (v: T) => void;
   big?: boolean;
+  /** Grid classes to use instead of one row (e.g. two rows on phones). */
+  cols?: string;
 }) {
   return (
-    <div className="grid gap-1 rounded-2xl border border-line bg-[#0c0c10] p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+    <div
+      className={`grid gap-1 rounded-2xl border border-line bg-[#0c0c10] p-1 ${cols ?? ""}`}
+      style={cols ? undefined : { gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+    >
       {options.map((o) => (
         <button
           key={String(o.value)}
@@ -414,8 +420,15 @@ export function Library({ items, onPick, emptyText, aspect = "aspect-[3/4]" }: {
   );
 }
 
-/** The prompt box with its counter, the Prompt Assistant (improves what's typed) and an Example button. */
-export function PromptField({ label, value, onChange, max, placeholder, examples, mode, rows = 5, above, context }: {
+const LENGTHS = [5, 10, 15, 20, 30] as const;
+const MOODS = Object.entries(BRIEF_MOODS) as [Brief["mood"], string][];
+
+/**
+ * The prompt box with its counter, the Prompt Assistant and an Example button. The assistant opens a small panel
+ * (like Mosaa's): type the idea in a few words, pick the length (it changes the video's length too) and the mood,
+ * and it writes a full prompt for the picked characters straight into the box.
+ */
+export function PromptField({ label, value, onChange, max, placeholder, examples, mode, rows = 5, above, names = [], aspect, seconds, lengthRange, onSeconds }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -425,27 +438,51 @@ export function PromptField({ label, value, onChange, max, placeholder, examples
   mode: "image" | "video";
   rows?: number;
   above?: React.ReactNode;
-  /** What the assistant should know: length, shape and the @names picked. */
-  context?: string;
+  /** The picked characters' names (without @): the assistant writes the story around them. */
+  names?: string[];
+  aspect?: string;
+  /** Video only: the current length, the model's limits and a way to change it. */
+  seconds?: number;
+  lengthRange?: [number, number];
+  onSeconds?: (n: number) => void;
 }) {
+  const { me } = useMe();
   const { ask, busy, error } = useAgent();
-  const [suggestion, setSuggestion] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [idea, setIdea] = useState("");
+  const [mood, setMood] = useState<Brief["mood"]>("funny");
+  const [places, setPlaces] = useState<Brief["scenes"]>(2);
+  const [showSettings, setShowSettings] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const free = !me || !("agentLive" in me) || !me.agentLive;
+
   // Examples come from a shuffled deck: every one is shown once before any repeats.
   const deck = useRef<number[]>([]);
   const nextExample = () => {
     if (!examples.length) return;
-    if (!deck.current.length) {
-      deck.current = examples.map((_, i) => i).sort(() => Math.random() - 0.5);
-    }
+    if (!deck.current.length) deck.current = examples.map((_, i) => i).sort(() => Math.random() - 0.5);
     let i = deck.current.pop()!;
     if (examples[i] === value && deck.current.length) i = deck.current.pop()!;
     onChange((examples[i] ?? examples[0]).slice(0, max));
   };
-  const improve = async () => {
-    const idea = value.trim() || (mode === "video" ? "Surprise me with a fun, original story for my characters" : "Surprise me with a fun picture idea");
-    const r = await ask(context ? `${context}\n\n${idea}` : idea, mode);
-    if (r?.prompt) setSuggestion(r.prompt);
+
+  const lengths = LENGTHS.filter((n) => !lengthRange || (n >= lengthRange[0] && n <= lengthRange[1]));
+  const write = async () => {
+    setNote(null);
+    const len = seconds ?? 10;
+    const nearest = LENGTHS.reduce((a, b) => (Math.abs(b - len) < Math.abs(a - len) ? b : a));
+    const shape = (BRIEF_SHAPES as readonly string[]).includes(aspect ?? "") ? (aspect as Brief["shape"]) : "9:16";
+    const brief: Brief = { kind: mode, seconds: nearest, shape, mood, scenes: places };
+    const text = idea.trim() || value.trim() || "Surprise me with a fun, original story";
+    const cast = names.length && !text.includes("@") ? `\n\nStarring my characters: ${names.map((n) => `@${n}`).join(", ")}.` : "";
+    const r = await ask(text + cast, mode, [], brief);
+    if (r?.prompt) {
+      onChange(r.prompt.slice(0, max));
+      setOpen(false);
+      setNote("Written into the box. Edit anything, or open the assistant again for a different take.");
+    }
   };
+
   return (
     <div>
       <Label aside={`${value.length}/${max}`}>{label}</Label>
@@ -458,8 +495,12 @@ export function PromptField({ label, value, onChange, max, placeholder, examples
         className={`${field} resize-none leading-relaxed`}
       />
       <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" onClick={improve} disabled={busy} className="flex items-center gap-2 rounded-full border border-brand/40 bg-brand/10 px-3.5 py-1.5 text-sm font-semibold transition hover:border-pink/60 disabled:opacity-60">
-          <IconSparkle className="h-4 w-4" /> {busy ? "Thinking…" : "Prompt Assistant"} <span className="text-muted"><Credits n={AGENT_CREDITS} /></span>
+        <button
+          type="button"
+          onClick={() => { setOpen((o) => !o); setNote(null); }}
+          className={`flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition hover:border-pink/60 ${open ? "border-pink/60 bg-pink/10" : "border-brand/40 bg-brand/10"}`}
+        >
+          <IconSparkle className="h-4 w-4" /> Prompt Assistant
         </button>
         <button
           type="button"
@@ -469,14 +510,51 @@ export function PromptField({ label, value, onChange, max, placeholder, examples
           Example
         </button>
       </div>
-      {error && <p className="mt-2 text-sm text-amber">{error}</p>}
-      {suggestion && (
-        <div className="dash-box mt-3 rounded-2xl p-4">
-          <p className="text-sm leading-relaxed text-foreground/90">{suggestion}</p>
-          <div className="mt-3 flex gap-2">
-            <button type="button" onClick={() => { onChange(suggestion.slice(0, max)); setSuggestion(null); }} className="btn-grad rounded-xl px-4 py-2 text-sm">Use this prompt</button>
-            <button type="button" onClick={() => setSuggestion(null)} className="rounded-xl px-3 py-2 text-sm text-muted hover:text-white">Dismiss</button>
+      {note && <p className="mt-2 text-sm text-emerald-300/90">{note}</p>}
+
+      {open && (
+        <div className="mt-3 rounded-2xl border border-brand/40 bg-gradient-to-b from-brand/10 to-transparent p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 font-display font-bold"><IconSparkle className="h-4 w-4 text-brand" /> Prompt Assistant</div>
+              <div className="mt-0.5 text-xs text-muted">
+                {free ? "Free" : <Credits n={AGENT_CREDITS} />} · for your {mode === "video" ? `${seconds ?? 10}s ` : ""}{aspect ?? ""} {mode}
+                {names.length > 0 && <> starring {names.map((n) => `@${n}`).join(", ")}</>}
+              </div>
+            </div>
+            <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="text-muted hover:text-white"><IconX className="h-5 w-5" /></button>
           </div>
+          <textarea
+            value={idea}
+            onChange={(e) => setIdea(e.target.value.slice(0, 400))}
+            rows={3}
+            placeholder={mode === "video"
+              ? `Your idea in a few words, any language. E.g. ${names[0] ? `@${names[0]}` : "he"} sneaks out at 3 a.m. for pizza and gets caught`
+              : "Your idea in a few words. E.g. eating ramen in the rain at night"}
+            className={`${field} mt-3 resize-none text-sm leading-relaxed`}
+          />
+          {mode === "video" && onSeconds && lengths.length > 1 && (
+            <div className="mt-3">
+              <div className="mb-1.5 text-sm font-semibold">Video length</div>
+              <Pills options={lengths.map((n) => ({ value: n, label: `${n}s` }))} value={(lengths as number[]).includes(seconds ?? -1) ? (seconds as number) : -1} onChange={(n) => onSeconds(n)} />
+            </div>
+          )}
+          <button type="button" onClick={() => setShowSettings((v) => !v)} className="mt-3 flex w-full items-center justify-between border-t border-line pt-3 text-sm">
+            <span><strong>Settings</strong> <span className="text-muted">· {BRIEF_MOODS[mood]}{mode === "video" ? ` · ${places} ${places > 1 ? "places" : "place"}` : ""}</span></span>
+            <IconChevron className={`h-4 w-4 text-muted transition ${showSettings ? "rotate-180" : ""}`} />
+          </button>
+          {showSettings && (
+            <div className="mt-3 space-y-3">
+              <Pills options={MOODS.map(([k, l]) => ({ value: k, label: l }))} value={mood} onChange={setMood} cols="grid-cols-2 sm:grid-cols-4" />
+              {mode === "video" && (
+                <Pills options={BRIEF_SCENES.map((n) => ({ value: n, label: `${n} ${n > 1 ? "places" : "place"}` }))} value={places} onChange={setPlaces} />
+              )}
+            </div>
+          )}
+          <button type="button" onClick={write} disabled={busy} className="btn-grad mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-3 font-display font-bold disabled:opacity-60">
+            <IconSparkle className="h-4 w-4" /> {busy ? "Writing…" : "Write the prompt"}
+          </button>
+          {error && <p className="mt-2 text-sm text-amber">{error}</p>}
         </div>
       )}
     </div>

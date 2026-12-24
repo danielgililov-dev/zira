@@ -4,7 +4,7 @@ import type { Me } from "./account";
 import type { Generation } from "./store";
 
 export type { Generation };
-export type MeResponse = ({ signedIn: false } | Me) & { billing: boolean; aiLive: boolean };
+export type MeResponse = ({ signedIn: false } | Me) & { billing: boolean; aiLive: boolean; agentLive?: boolean };
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public code?: string) {

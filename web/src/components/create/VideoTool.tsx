@@ -119,7 +119,11 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
             max={VIDEO_PROMPT_MAX}
             mode="video"
             examples={exampleList("video", refs.filter((r) => r.kind === "character").map((r) => r.name), length)}
-            context={`A ${length}-second ${aspect} video.${refs.length ? ` Characters/images: ${refs.map((r) => "@" + r.name).join(", ")}.` : ""}`}
+            names={refs.filter((r) => r.kind === "character").map((r) => r.name)}
+            aspect={aspect}
+            seconds={length}
+            lengthRange={[m.min, m.max]}
+            onSeconds={setSeconds}
             placeholder={`Describe the scene, the action and what they say. Close-up: ${lead ? `@${lead}` : "Leo"} shouts "No way!"…`}
             above={refs.length > 0 && (
               <div className="mb-2 flex flex-wrap gap-1.5">

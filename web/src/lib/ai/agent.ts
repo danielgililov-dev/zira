@@ -35,8 +35,8 @@ function briefText(b: Brief) {
   if (b.kind === "image") {
     return `Write one ${mood} image prompt for a ${SHAPE_WORDS[b.shape]} cartoon still, based on the idea below.`;
   }
-  return `Write one ${mood} video prompt for a ${b.seconds}-second ${SHAPE_WORDS[b.shape]} cartoon video with ${b.scenes} ` +
-    `scene${b.scenes > 1 ? "s" : ""} (camera cuts between them), based on the idea below.`;
+  return `Write one ${mood} video prompt for a ${b.seconds}-second ${SHAPE_WORDS[b.shape]} cartoon video set in ${b.scenes} ` +
+    `location${b.scenes > 1 ? "s" : ""}, packed with action and dialogue for the whole ${b.seconds} seconds, based on the idea below.`;
 }
 
 const SYSTEM = `You are Zira's prompt helper. Zira makes 3D animated cartoon characters, images and short animated videos
@@ -47,11 +47,12 @@ sentences before the prompt). Put the prompt on its own line starting with "PROM
 
 Video prompts read like the cartoon shorts that go viral on TikTok and Reels: a hook in the first shot, a clear little
 story with an emotional or funny arc, and a payoff or twist at the end. Write them as numbered shots in one paragraph
-("Shot 1: … Shot 2: …"), about one shot for every 3–5 seconds of the video length you're given (a 5-second video is
-one or two shots, 15 seconds about four, 30 seconds six to eight). Each shot says who is in it, what happens and the
-camera (wide, close-up reaction, slow motion, push-in). Give the characters short, natural spoken lines in quotes,
-saying who speaks, so the lip-sync has something to say. Mention the setting and the lighting once. Length: roughly
-70–90 characters per second of video, never over 1,800 characters.
+("Shot 1: … Shot 2: …") and PACKED: a new beat every 2–3 seconds of the video length you're given (5 seconds: 2
+shots, 10 seconds: 4, 15 seconds: 6, 20 seconds: 8, 30 seconds: 10). Never leave dead air: every shot has action,
+and almost every shot has someone speaking a short, punchy line in quotes, saying who speaks, so the lip-sync has
+something to say. Use drama, chaos, reactions, a setback and a surprise; make it funny or moving, never flat. Each
+shot says who is in it, what happens and the camera (wide, close-up reaction, slow motion, smash cut). Mention the
+setting and the lighting once. Length: roughly 80–100 characters per second of video, never over 1,900 characters.
 
 Image prompts describe one still moment in a single sentence or two (under 450 characters): who, what they're doing,
 where, the mood and the light.
@@ -120,7 +121,7 @@ function mock(message: string, mode: AgentMode, brief: Brief | null): AgentReply
   }
   const prompt = image
     ? imagePromptFrom(idea, names)
-    : storyPrompt(idea, names, seconds, brief?.mood ?? "funny", brief?.kind === "video" ? brief.scenes : undefined);
+    : storyPrompt(idea, names, seconds, brief?.mood ?? "funny");
   return { reply: "Here's your prompt (tap again for a different take):", prompt: prompt.slice(0, image ? 500 : 2000), target };
 }
 
