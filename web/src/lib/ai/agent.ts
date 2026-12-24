@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { paidAiAllowed } from "./index";
 import { BRIEF_MOODS, type Brief } from "../brief";
 import { exampleList } from "../examples";
+import { imagePromptFrom, storyIdeas, storyPrompt } from "./storyteller";
 export { readBrief } from "../brief";
 
 /**
@@ -94,59 +95,33 @@ async function live(message: string, history: AgentTurn[], mode: AgentMode, brie
   return parse(text, mode);
 }
 
-const MOCK_TONE: Record<Brief["mood"], string> = {
-  funny: "big comic reactions, bouncy timing and a silly twist at the end",
-  cinematic: "sweeping camera moves, dramatic lighting and a slow push-in on the hero",
-  emotional: "soft warm light, quiet close-ups and a heartfelt moment",
-  epic: "huge scale, fast cuts, wind and a triumphant final shot",
-};
-
-/** Free helper for development: polishes the idea with a fixed template. */
+/** Free helper (no Claude key): a themed, length-aware story builder. See storyteller.ts. */
 function mock(message: string, mode: AgentMode, brief: Brief | null): AgentReply {
+  // The Prompt page adds "Starring my characters: @A, @B."; the tools send a context line first
+  // ("A 20-second 9:16 video. Characters/images: @Nate, @Maya.").
   const cast = /\n\nStarring my characters: (.+)\.$/.exec(message);
-  const idea = (cast ? `${cast[1]}: ${message.slice(0, cast.index)}` : message).trim().replace(/[.!?]+$/, "");
-  if (brief?.kind === "ideas") {
-    return {
-      reply: "Three ways to take it:", prompt: null, target: null,
-      ideas: [
-        `${idea}, but everything that can go wrong does, one disaster after another.`,
-        `${idea}, told from the point of view of the smallest character in the room.`,
-        `${idea}, and it turns out to be a dream until the very last second.`,
-      ],
-    };
+  let body = cast ? message.slice(0, cast.index) : message;
+  let names = cast ? [...cast[1].matchAll(/@([\w-]+)/g)].map((x) => x[1]) : [];
+  let seconds: number = brief?.seconds ?? 10;
+  const [first, ...rest] = body.split("\n\n");
+  if (rest.length && /^A [\w:-]+/.test(first)) {
+    body = rest.join("\n\n");
+    seconds = Number(/(\d+)-second/.exec(first)?.[1] ?? seconds);
+    names = [...first.matchAll(/@([\w-]+)/g)].map((x) => x[1]);
   }
-  if (brief) {
-    const shots = brief.kind === "video" && brief.scenes > 1
-      ? ` ${brief.scenes} shots: an establishing wide shot, ${brief.scenes > 2 ? "a close-up of the reaction, " : ""}then the payoff.`
-      : "";
-    return {
-      reply: "Here's your prompt:",
-      prompt: `${idea}. ${MOCK_TONE[brief.mood]}.${shots} ${SHAPE_WORDS[brief.shape]} framing${brief.kind === "video" ? `, about ${brief.seconds} seconds` : ""}.`,
-      target: brief.kind === "image" ? "image" : "video",
-    };
+  const idea = body.trim();
+  const image = brief ? brief.kind === "image" : mode === "image";
+  const target = image ? "image" : "video";
+
+  if (brief?.kind === "ideas") return { reply: "Three ways to take it:", prompt: null, target: null, ideas: storyIdeas(idea, names) };
+  if (/^surprise me/i.test(idea)) {
+    const pool = exampleList(image ? "image" : "video", names, seconds);
+    return { reply: "Here's an idea to start from:", prompt: pool[Math.floor(Math.random() * pool.length)], target };
   }
-  // The tools send a context line first ("A 20-second 9:16 video. Characters/images: @Nate, @Maya.").
-  const [first, ...rest] = message.split("\n\n");
-  const hasContext = rest.length > 0 && /^A [\w:-]+/.test(first);
-  const text = (hasContext ? rest.join("\n\n") : message).trim().replace(/[.!?]+$/, "");
-  const seconds = Number(/(\d+)-second/.exec(first)?.[1] ?? 10);
-  const names = hasContext ? [...first.matchAll(/@([\w-]+)/g)].map((x) => x[1]) : [];
-  if (/^surprise me/i.test(text)) {
-    const pool = exampleList(mode === "image" ? "image" : "video", names, seconds);
-    return { reply: "Here's an idea to start from:", prompt: pool[Math.floor(Math.random() * pool.length)], target: mode === "image" ? "image" : "video" };
-  }
-  const a = names[0] ? `@${names[0]}` : "the hero";
-  let prompt: string;
-  if (mode === "image") {
-    prompt = `${text}, expressive faces, a clear moment of action, warm cinematic lighting, shallow depth of field, rich colours`;
-  } else if (seconds <= 8) {
-    prompt = `Shot 1: ${text}. Shot 2: close-up reaction of ${a}, eyes wide: "No way!" Warm cinematic lighting.`;
-  } else {
-    prompt = `Shot 1: wide shot setting the scene: ${text}. Shot 2: close-up of ${a}'s face as it sinks in: "Wait… what?" ` +
-      `Shot 3: things escalate fast, quick cuts of the chaos. Shot 4: slow motion at the big moment. ` +
-      `Shot 5: the payoff, ${a} turns to the camera with a grin: "Best day ever." Warm cinematic lighting, shallow depth of field.`;
-  }
-  return { reply: "Here's a sharper version of your idea:", prompt: prompt.slice(0, mode === "image" ? 500 : 2000), target: mode === "image" ? "image" : "video" };
+  const prompt = image
+    ? imagePromptFrom(idea, names)
+    : storyPrompt(idea, names, seconds, brief?.mood ?? "funny", brief?.kind === "video" ? brief.scenes : undefined);
+  return { reply: "Here's your prompt (tap again for a different take):", prompt: prompt.slice(0, image ? 500 : 2000), target };
 }
 
 export async function askAgent(message: string, history: AgentTurn[], mode: AgentMode, brief: Brief | null = null): Promise<AgentReply> {
