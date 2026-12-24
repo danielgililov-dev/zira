@@ -121,25 +121,25 @@ export function imageCredits(model: ImageModel, size: ImageSize) {
 
 /**
  * Video models, cheapest first. Every one makes the whole clip in one call: several shots, sound (effects, voices
- * with lip-sync) and your characters from their reference sheets. Prices are fal's per-second rates with sound on
- * (every video has sound).
+ * with lip-sync) and your characters from their reference sheets. Prices are per second with sound on (every video
+ * has sound): Kling at fal's rates, Seedance at OpenRouter's (since 24 Dec 2026; fal's are in FAL_SEEDANCE_PER_SEC).
  */
 export const VIDEO_MODELS = {
   kling: {
-    label: "Kling O3", note: "Cheapest · 3–15 s · sound", perSec: 0.112, min: 3, max: 15,
+    label: "Kling O3", note: "Great value · 3–15 s · sound", perSec: 0.112, min: 3, max: 15,
     resolution: null, // Kling O3 Standard has one resolution
   },
   klingPro: {
     label: "Kling O3 Pro", note: "Sharper motion · 3–15 s", perSec: 0.14, min: 3, max: 15, resolution: null,
   },
   flash480: {
-    label: "Seedance 2.5 Flash", note: "Fast drafts · 480p · 4–30 s", perSec: 0.1345, min: 4, max: 30, resolution: "480p",
+    label: "Seedance 2.5 Flash", note: "Cheapest · 480p · 4–30 s", perSec: 0.0673, min: 4, max: 30, resolution: "480p",
   },
   flash720: {
-    label: "Seedance 2.5 Flash HD", note: "Fast · 720p · 4–30 s", perSec: 0.3024, min: 4, max: 30, resolution: "720p",
+    label: "Seedance 2.5 Flash HD", note: "Fast · 720p · 4–30 s", perSec: 0.1512, min: 4, max: 30, resolution: "720p",
   },
   seedance: {
-    label: "Seedance 2.5", note: "Best quality · 720p · 4–30 s", perSec: 0.473, min: 4, max: 30, resolution: "720p",
+    label: "Seedance 2.5", note: "Best quality · 720p · 4–30 s", perSec: 0.231, min: 4, max: 30, resolution: "720p",
   },
 } as const;
 export type VideoModel = keyof typeof VIDEO_MODELS;
@@ -193,6 +193,8 @@ export const PROMPT_MAX = 500;
  * is confirmed with a test video; then lower VIDEO_MODELS[...].perSec to these and re-run the margin check.
  */
 export const BYTEPLUS_PER_SEC: Partial<Record<VideoModel, number>> = { seedance: 0.231, flash720: 0.152, flash480: 0.07 };
+/** fal's Seedance prices: what a video costs when OpenRouter refuses it and the safety net makes it on fal. */
+export const FAL_SEEDANCE_PER_SEC: Partial<Record<VideoModel, number>> = { seedance: 0.473, flash720: 0.3024, flash480: 0.1345 };
 /** OpenRouter (Dec 2026 list price, audio included): the same as BytePlus. */
 export const OPENROUTER_PER_SEC: Partial<Record<VideoModel, number>> = { seedance: 0.231, flash720: 0.1512, flash480: 0.0673 };
 
@@ -205,7 +207,7 @@ export function providerCost(tool: ToolKey, params: Record<string, unknown>, pro
       return imageCost(params.model as ImageModel, params.size as ImageSize);
     case "video": {
       const model = params.model as VideoModel;
-      const perSec = (provider === "byteplus" && BYTEPLUS_PER_SEC[model]) || (provider === "openrouter" && OPENROUTER_PER_SEC[model]) || VIDEO_MODELS[model].perSec;
+      const perSec = (provider === "byteplus" && BYTEPLUS_PER_SEC[model]) || (provider === "openrouter" && OPENROUTER_PER_SEC[model]) || (provider === "fal" && FAL_SEEDANCE_PER_SEC[model]) || VIDEO_MODELS[model].perSec;
       return perSec * Number(params.seconds);
     }
     case "agent":
