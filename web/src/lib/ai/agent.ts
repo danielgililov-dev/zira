@@ -35,8 +35,9 @@ function briefText(b: Brief) {
   if (b.kind === "image") {
     return `Write one ${mood} image prompt for a ${SHAPE_WORDS[b.shape]} cartoon still, based on the idea below.`;
   }
-  return `Write one ${mood} video prompt for a ${b.seconds}-second ${SHAPE_WORDS[b.shape]} cartoon video set in ${b.scenes} ` +
-    `location${b.scenes > 1 ? "s" : ""}, packed with action and dialogue for the whole ${b.seconds} seconds, based on the idea below.`;
+  return `Write one ${mood} video prompt for a ${b.seconds}-second ${SHAPE_WORDS[b.shape]} cartoon video, packed with action ` +
+    `and dialogue for the whole ${b.seconds} seconds, based on the idea below. Follow any places the idea names; otherwise choose ` +
+    `whatever settings suit the story best.`;
 }
 
 const SYSTEM = `You are Zira's prompt helper. Zira makes 3D animated cartoon characters, images and short animated videos

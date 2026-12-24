@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api, download, type Generation } from "@/lib/client";
-import { BRIEF_MOODS, BRIEF_SCENES, BRIEF_SHAPES, type Brief } from "@/lib/brief";
+import { BRIEF_MOODS, BRIEF_SHAPES, type Brief } from "@/lib/brief";
 import { AGENT_CREDITS } from "@/lib/plans";
 import { Coin, IconCheck, IconChevron, IconDownload, IconPlus, IconSparkle, IconUser, IconX } from "../Icons";
 import { useMe } from "../MeProvider";
@@ -451,7 +451,6 @@ export function PromptField({ label, value, onChange, max, placeholder, examples
   const [open, setOpen] = useState(false);
   const [idea, setIdea] = useState("");
   const [mood, setMood] = useState<Brief["mood"]>("funny");
-  const [places, setPlaces] = useState<Brief["scenes"]>(2);
   const [showSettings, setShowSettings] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const free = !me || !("agentLive" in me) || !me.agentLive;
@@ -472,7 +471,7 @@ export function PromptField({ label, value, onChange, max, placeholder, examples
     const len = seconds ?? 10;
     const nearest = LENGTHS.reduce((a, b) => (Math.abs(b - len) < Math.abs(a - len) ? b : a));
     const shape = (BRIEF_SHAPES as readonly string[]).includes(aspect ?? "") ? (aspect as Brief["shape"]) : "9:16";
-    const brief: Brief = { kind: mode, seconds: nearest, shape, mood, scenes: places };
+    const brief: Brief = { kind: mode, seconds: nearest, shape, mood };
     const text = idea.trim() || value.trim() || "Surprise me with a fun, original story";
     const cast = names.length && !text.includes("@") ? `\n\nStarring my characters: ${names.map((n) => `@${n}`).join(", ")}.` : "";
     const r = await ask(text + cast, mode, [], brief);
@@ -540,15 +539,12 @@ export function PromptField({ label, value, onChange, max, placeholder, examples
             </div>
           )}
           <button type="button" onClick={() => setShowSettings((v) => !v)} className="mt-3 flex w-full items-center justify-between border-t border-line pt-3 text-sm">
-            <span><strong>Settings</strong> <span className="text-muted">· {BRIEF_MOODS[mood]}{mode === "video" ? ` · ${places} ${places > 1 ? "places" : "place"}` : ""}</span></span>
+            <span><strong>Settings</strong> <span className="text-muted">· {BRIEF_MOODS[mood]}</span></span>
             <IconChevron className={`h-4 w-4 text-muted transition ${showSettings ? "rotate-180" : ""}`} />
           </button>
           {showSettings && (
             <div className="mt-3 space-y-3">
               <Pills options={MOODS.map(([k, l]) => ({ value: k, label: l }))} value={mood} onChange={setMood} cols="grid-cols-2 sm:grid-cols-4" />
-              {mode === "video" && (
-                <Pills options={BRIEF_SCENES.map((n) => ({ value: n, label: `${n} ${n > 1 ? "places" : "place"}` }))} value={places} onChange={setPlaces} />
-              )}
             </div>
           )}
           <button type="button" onClick={write} disabled={busy} className="btn-grad mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-3 font-display font-bold disabled:opacity-60">

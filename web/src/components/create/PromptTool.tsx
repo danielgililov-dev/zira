@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { BRIEF_LENGTHS, BRIEF_MOODS, BRIEF_SCENES, BRIEF_SHAPES, type Brief } from "@/lib/brief";
+import { BRIEF_LENGTHS, BRIEF_MOODS, BRIEF_SHAPES, type Brief } from "@/lib/brief";
 import { AGENT_CREDITS } from "@/lib/plans";
 import { IconCheck, IconFilm, IconImage, IconSparkle } from "../Icons";
 import { useMe } from "../MeProvider";
@@ -53,7 +53,6 @@ export function PromptTool() {
   const [seconds, setSeconds] = useState<Brief["seconds"]>(10);
   const [shape, setShape] = useState<Brief["shape"]>("9:16");
   const [mood, setMood] = useState<Brief["mood"]>("funny");
-  const [scenes, setScenes] = useState<Brief["scenes"]>(3);
   const [results, setResults] = useState<Result[]>([]);
 
   // Their own characters star in the prompt unless the idea already @mentions someone.
@@ -61,13 +60,13 @@ export function PromptTool() {
   const names = (characters ?? []).slice(0, 3).map((g) => g.name?.replace(/[^\w]/g, "") || "Character");
 
   const write = async () => {
-    const brief: Brief = { kind, seconds, shape, mood, scenes };
+    const brief: Brief = { kind, seconds, shape, mood };
     const cast = names.length && !idea.includes("@") ? `\n\nStarring my characters: ${names.map((n) => `@${n}`).join(", ")}.` : "";
     const r = await ask(idea.trim() + cast, kind === "ideas" ? "agent" : kind, [], brief);
     if (r) setResults((list) => [{ id: Date.now(), brief, idea: idea.trim(), reply: r.reply, prompt: r.prompt, ideas: r.ideas ?? [] }, ...list].slice(0, 20));
   };
 
-  const summary = [shape, BRIEF_MOODS[mood], kind === "video" ? `${scenes} scene${scenes > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ");
+  const summary = [shape, BRIEF_MOODS[mood]].join(" · ");
   const hint = !idea.trim() ? "Type your idea to continue" : null;
 
   return (
@@ -117,12 +116,6 @@ export function PromptTool() {
               <Label>Mood</Label>
               <Pills options={(Object.keys(BRIEF_MOODS) as Brief["mood"][]).map((k) => ({ value: k, label: BRIEF_MOODS[k] }))} value={mood} onChange={setMood} />
             </div>
-            {kind === "video" && (
-              <div>
-                <Label>Scenes</Label>
-                <Pills options={BRIEF_SCENES.map((n) => ({ value: n, label: String(n) }))} value={scenes} onChange={setScenes} />
-              </div>
-            )}
           </SettingsSection>
         </FormCard>
       }
