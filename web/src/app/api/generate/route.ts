@@ -3,6 +3,9 @@ import { checkAccess, loadProfile } from "@/lib/account";
 import { checkRequest, GenError, startGeneration, type GenRequest } from "@/lib/generate";
 import { getSessionUser } from "@/lib/session";
 
+/** Pictures are made while the request waits (up to about a minute for character sheets). */
+export const maxDuration = 300;
+
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ detail: "Please sign in.", code: "signin" }, { status: 401 });

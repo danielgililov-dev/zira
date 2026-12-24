@@ -145,11 +145,11 @@ export async function startGeneration(user: SessionUser, c: Checked): Promise<Ge
     refs.push({ name: nameAt(refs.length), kind: "image" });
   }
   if (c.tool === "video") c.params.refs = refs;
-  const provider = getProvider(undefined, { tool: c.tool, model: c.params.model });
+  const provider = getProvider();
   const owner = isOwner(user);
   if (provider.name !== "mock") {
     // What this costs us at the provider: kept for the owner's spending view.
-    c.params.cost_usd = Math.round(providerCost(c.tool, c.params, provider.name) * 10000) / 10000;
+    c.params.cost_usd = Math.round(providerCost(c.tool, c.params) * 10000) / 10000;
   }
   const gen = await store.createGeneration({
     user_id: user.id, tool: c.tool, prompt: c.prompt, name: c.name, params: c.params,

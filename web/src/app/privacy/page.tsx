@@ -15,7 +15,7 @@ export default function PrivacyPage() {
         <li><strong>Usage:</strong> credits spent and basic technical logs to keep the service running.</li>
       </ul>
       <h2>Who processes it</h2>
-      <p>Supabase (database and file storage), Stripe (payments), Vercel (hosting), and the AI providers that run generations (such as fal.ai and Anthropic). Prompts and reference images are sent to them only to create what you asked for.</p>
+      <p>Supabase (database and file storage), Stripe (payments), Vercel (hosting), and the AI providers that run generations (OpenRouter, which passes them to the model makers such as Google and ByteDance, and Anthropic). Prompts and reference images are sent to them only to create what you asked for.</p>
       <h2>Your choices</h2>
       <p>You can delete any creation from My creations. To delete your account and data, contact us at <ContactLine />.</p>
       <h2>Retention</h2>

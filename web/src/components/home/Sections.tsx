@@ -86,7 +86,7 @@ const perCredit = (p: (typeof PLANS)[number]) => p.monthly / p.credits;
 /** Each plan steps up from the last: same tools everywhere, so the cards sell the real differences (amount and value). */
 function planPerks(i: number): { lead: string; items: string[] } {
   const p = PLANS[i];
-  const shortVid = videoCredits("kling", 5);
+  const shortVid = videoCredits(DEFAULT_VIDEO_MODEL, 5);
   const videos = Math.floor(p.credits / shortVid);
   const images = Math.floor(p.credits / IMAGE_CREDITS);
   if (i === 0) {
@@ -113,7 +113,7 @@ export function HomePricing() {
   const made: { Icon: typeof IconUser; title: string; note: string; credits: string }[] = [
     { Icon: IconUser, title: "Character sheet", note: "Every angle, used in every video", credits: `${CHARACTER_CREDITS} credits` },
     { Icon: IconImage, title: "Image", note: "Nano Banana, Seedream", credits: `from ${imageCredits("seedream", "2K")} credits` },
-    { Icon: IconFilm, title: "5-second video", note: "Kling O3 · with sound", credits: `${videoCredits("kling", 5)} credits` },
+    { Icon: IconFilm, title: "5-second video", note: "Seedance 2.5 Flash · with sound", credits: `${videoCredits(DEFAULT_VIDEO_MODEL, 5)} credits` },
     { Icon: IconFilm, title: "10-second video", note: "Seedance 2.5 Flash · 480p", credits: `${video} credits` },
     { Icon: IconFilm, title: "10-second HD video", note: "Seedance 2.5 Flash · 720p", credits: `${videoCredits("flash720", 10)} credits` },
     { Icon: IconBolt, title: "10-second best quality", note: "Seedance 2.5 · 720p", credits: `${videoCredits("seedance", 10)} credits` },
@@ -196,7 +196,7 @@ export function HomePricing() {
           ))}
         </div>
         <p className="mt-4 text-xs text-muted">
-          Short video = 5 seconds on Kling O3 with sound. The exact price is on the button before every creation, and
+          Short video = 5 seconds on Seedance 2.5 Flash with sound. The exact price is on the button before every creation, and
           failed creations give your credits back.
         </p>
       </div>

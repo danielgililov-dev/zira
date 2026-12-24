@@ -9,7 +9,7 @@ const STEPS = [
   ["Create your character", "Open Characters. Pick a preset (Boy, Girl, Teen, Woman, Man, Grandma, Grandpa or Custom) and describe them, or choose From a photo to make yourself. Give them a name. You get one sheet showing them from every angle."],
   ["Pick your cast", "In Video Generator, pick up to 3 characters. Add a picture of a place or a prop if you like (up to 4 pictures in all)."],
   ["Write the scene", "Type what happens and @mention your characters. Put what they say in quotes: the video comes with their voices, lip-sync and sound effects."],
-  ["Choose a model and length", "Seedance 2.5 for the best look, Flash or Kling to save credits. Pick 4 to 30 seconds and the shape."],
+  ["Choose a model and length", "Seedance 2.5 for the best look, Flash to save credits. Pick 4 to 30 seconds and the shape."],
   ["Save and post", "Download from the result or from My creations. Everything is 9:16 by default, ready for TikTok, Reels and Shorts."],
 ];
 

@@ -1,8 +1,6 @@
 import "server-only";
-import { byteplusProvider, onBytePlus } from "./byteplus";
-import { falProvider } from "./fal";
 import { mockProvider } from "./mock";
-import { onOpenRouter, openrouterProvider } from "./openrouter";
+import { openrouterProvider } from "./openrouter";
 import type { Provider } from "./types";
 
 /**
@@ -15,20 +13,16 @@ export function paidAiAllowed() {
 
 /** Paid AI runs only when BOTH are set: ZIRA_AI_LIVE=1 (your approval) and the provider key. Otherwise: free mock. */
 export function aiLive() {
-  return paidAiAllowed() && Boolean(process.env.FAL_KEY);
+  return paidAiAllowed() && Boolean(process.env.OPENROUTER_API_KEY);
 }
 
 /**
- * The provider for a running job (by the name it was saved with), or for a new one: Seedance videos go to BytePlus
- * or OpenRouter when their key is set, everything else to fal; the free mock when paid AI is off.
+ * The provider for a running job (by the name it was saved with), or for a new one: OpenRouter for everything, or the
+ * free mock when paid AI is off. Jobs left running on a retired service (fal, BytePlus) fail and are refunded.
  */
-export function getProvider(name?: string, job?: { tool: string; model?: unknown }): Provider {
+export function getProvider(name?: string): Provider {
   if (name === "mock") return mockProvider;
-  if (name === "fal") return falProvider;
-  if (name === "byteplus") return byteplusProvider;
   if (name === "openrouter") return openrouterProvider;
   if (!paidAiAllowed()) return mockProvider;
-  if (job?.tool === "video" && onOpenRouter(job.model)) return openrouterProvider;
-  if (job?.tool === "video" && onBytePlus(job.model)) return byteplusProvider;
-  return aiLive() ? falProvider : mockProvider;
+  return aiLive() ? openrouterProvider : mockProvider;
 }
