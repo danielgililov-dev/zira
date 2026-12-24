@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type Generation } from "@/lib/client";
 import {
   DEFAULT_IMAGE_MODEL, IMAGE_ASPECTS, IMAGE_MODELS, IMAGE_REFS_MAX, IMAGE_SIZE_NOTES, PROMPT_MAX, imageCredits, imageSizes,
@@ -49,12 +49,24 @@ export function ImageTool({ initialRef, initialPrompt }: { initialRef?: string; 
       .catch(() => {});
   }, [initialRef]);
 
+  // Start with the user's newest character picked, so examples and the assistant use it. Removing it is one tap.
+  const characters = useMyCreations("character");
+  const autoPicked = useRef(false);
+  useEffect(() => {
+    if (autoPicked.current || initialRef || !characters?.length) return;
+    autoPicked.current = true;
+    const g = characters[0];
+    const name = g.name?.replace(/[^\w]/g, "") || "Character";
+    setRefs((r) => (r.length ? r : [{ refId: g.id, name, thumb: g.output!.url, kind: "character" }]));
+  }, [characters, initialRef]);
+  const lead = refs.find((r) => r.kind === "character")?.name;
+
   const create = () => {
     setPicked(null);
     setView("latest");
     const ids = refs.filter((r) => r.refId);
     const uploads = refs.filter((r) => r.uploadUrl);
-    // Names in the prompt (@Nate) stay as typed; the image model sees the pictures in the same order.
+    // Names in the prompt (@Name) stay as typed; the image model sees the pictures in the same order.
     run({ tool: "image", prompt, params: { model, size: realSize, aspect, refIds: ids.map((r) => r.refId), uploadUrls: uploads.map((r) => r.uploadUrl) } });
   };
 
@@ -96,7 +108,7 @@ export function ImageTool({ initialRef, initialPrompt }: { initialRef?: string; 
             mode="image"
             examples={exampleList("image", refs.filter((r) => r.kind === "character").map((r) => r.name))}
             context={`A ${aspect} image.${refs.length ? ` References: ${refs.map((r) => "@" + r.name).join(", ")}.` : ""}`}
-            placeholder="@Nate eating ramen on a rainy street at night, neon signs, steam rising…"
+            placeholder={`${lead ? `@${lead}` : "A girl"} eating ramen on a rainy street at night, neon signs, steam rising…`}
           />
 
           <CharacterChips value={refs} onChange={setRefs} max={IMAGE_REFS_MAX} maxTotal={IMAGE_REFS_MAX} />

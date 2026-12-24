@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ASPECTS, type Aspect } from "@/lib/ai/prompts";
 import { api, type Generation } from "@/lib/client";
 import {
@@ -51,6 +51,18 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
       })
       .catch(() => {});
   }, [initialRef]);
+
+  // Start with the user's newest character picked, so examples and the assistant use it. Removing it is one tap.
+  const characters = useMyCreations("character");
+  const autoPicked = useRef(false);
+  useEffect(() => {
+    if (autoPicked.current || initialRef || !characters?.length) return;
+    autoPicked.current = true;
+    const g = characters[0];
+    const name = g.name?.replace(/[^\w]/g, "") || "Character";
+    setRefs((r) => (r.length ? r : [{ refId: g.id, name, thumb: g.output!.url, kind: "character" }]));
+  }, [characters, initialRef]);
+  const lead = refs.find((r) => r.kind === "character")?.name;
 
   const create = () => {
     setPicked(null);
@@ -108,7 +120,7 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
             mode="video"
             examples={exampleList("video", refs.filter((r) => r.kind === "character").map((r) => r.name), length)}
             context={`A ${length}-second ${aspect} video.${refs.length ? ` Characters/images: ${refs.map((r) => "@" + r.name).join(", ")}.` : ""}`}
-            placeholder='Describe the scene, the action and what they say. Close-up: @Nate shouts "No way!"…'
+            placeholder={`Describe the scene, the action and what they say. Close-up: ${lead ? `@${lead}` : "Leo"} shouts "No way!"…`}
             above={refs.length > 0 && (
               <div className="mb-2 flex flex-wrap gap-1.5">
                 {refs.map((r) => (

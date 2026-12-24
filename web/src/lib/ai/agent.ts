@@ -103,7 +103,8 @@ const MOCK_TONE: Record<Brief["mood"], string> = {
 
 /** Free helper for development: polishes the idea with a fixed template. */
 function mock(message: string, mode: AgentMode, brief: Brief | null): AgentReply {
-  const idea = message.trim().replace(/[.!?]+$/, "");
+  const cast = /\n\nStarring my characters: (.+)\.$/.exec(message);
+  const idea = (cast ? `${cast[1]}: ${message.slice(0, cast.index)}` : message).trim().replace(/[.!?]+$/, "");
   if (brief?.kind === "ideas") {
     return {
       reply: "Three ways to take it:", prompt: null, target: null,

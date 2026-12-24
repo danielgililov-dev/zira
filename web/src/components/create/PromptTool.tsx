@@ -7,7 +7,7 @@ import { AGENT_CREDITS } from "@/lib/plans";
 import { IconCheck, IconFilm, IconImage, IconSparkle } from "../Icons";
 import { useMe } from "../MeProvider";
 import { CreateButton } from "./parts";
-import { field, FormCard, Label, Pills, ResultsCard, SettingsSection, ToolShell } from "./studio";
+import { field, FormCard, Label, Pills, ResultsCard, SettingsSection, ToolShell, useMyCreations } from "./studio";
 import { useAgent } from "./useAgent";
 
 const IDEA_MAX = 600;
@@ -56,9 +56,14 @@ export function PromptTool() {
   const [scenes, setScenes] = useState<Brief["scenes"]>(3);
   const [results, setResults] = useState<Result[]>([]);
 
+  // Their own characters star in the prompt unless the idea already @mentions someone.
+  const characters = useMyCreations("character");
+  const names = (characters ?? []).slice(0, 3).map((g) => g.name?.replace(/[^\w]/g, "") || "Character");
+
   const write = async () => {
     const brief: Brief = { kind, seconds, shape, mood, scenes };
-    const r = await ask(idea.trim(), kind === "ideas" ? "agent" : kind, [], brief);
+    const cast = names.length && !idea.includes("@") ? `\n\nStarring my characters: ${names.map((n) => `@${n}`).join(", ")}.` : "";
+    const r = await ask(idea.trim() + cast, kind === "ideas" ? "agent" : kind, [], brief);
     if (r) setResults((list) => [{ id: Date.now(), brief, idea: idea.trim(), reply: r.reply, prompt: r.prompt, ideas: r.ideas ?? [] }, ...list].slice(0, 20));
   };
 
@@ -93,7 +98,7 @@ export function PromptTool() {
               placeholder={PLACEHOLDERS[kind]}
               className={`${field} resize-none leading-relaxed`}
             />
-            <p className="mt-2 text-sm text-muted">Mention your characters with @, like @Nate. Any language works.</p>
+            <p className="mt-2 text-sm text-muted">Mention your characters with @ and their name. Any language works.</p>
           </div>
 
           {kind === "video" && (
