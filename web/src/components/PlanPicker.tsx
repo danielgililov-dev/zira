@@ -161,8 +161,9 @@ export function PlanPicker({ onBack, compact = false }: { onBack?: () => void; c
 
 /** The paywall sheet that slides up whenever an action needs a plan or more credits. */
 export function PlanSheet() {
-  const { plansOpen, closePlans, plansReason } = useMe();
+  const { plansOpen, closePlans, plansReason, me } = useMe();
   if (!plansOpen) return null;
+  const member = me?.signedIn && me.active;
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-sm md:items-center" onClick={closePlans}>
       <div
@@ -171,6 +172,12 @@ export function PlanSheet() {
       >
         <h2 className="font-display text-3xl font-extrabold">Choose your plan</h2>
         <p className="mb-6 mt-1 text-muted">{plansReason ?? "Pick a plan to start creating. Plans start at $9/month."}</p>
+        {member && (
+          <a href="/billing#packs" onClick={closePlans} className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-brand/40 bg-brand/10 p-4 font-semibold transition hover:border-pink/60">
+            <span>Just need a few more? <span className="text-muted">Buy extra credits, no plan change.</span></span>
+            <span className="shrink-0 text-brand">From $19 →</span>
+          </a>
+        )}
         <PlanPicker onBack={closePlans} />
       </div>
     </div>

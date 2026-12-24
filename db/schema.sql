@@ -16,7 +16,8 @@ create table if not exists public.profiles (
   next_plan text,                        -- a downgrade scheduled for the next renewal, and when it happens
   next_plan_at timestamptz,
   monthly_credits integer not null default 0 check (monthly_credits >= 0), -- reset every paid month
-  bonus_credits integer not null default 0 check (bonus_credits >= 0),     -- refunds and admin gifts; never expire
+  bonus_credits integer not null default 0 check (bonus_credits >= 0),     -- credit packs, refunds and gifts
+  bonus_expires_at timestamptz,                                           -- 12 months after the latest pack; null = never
   granted_plan text,                     -- plan whose credits this month's grant was sized for (upgrade top-ups)
   onboarded boolean not null default false,
   created_at timestamptz not null default now()

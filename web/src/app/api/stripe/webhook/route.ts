@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type Stripe from "stripe";
+import { grantPack } from "@/lib/account";
 import { alert } from "@/lib/alert";
 import { getStripe, planFromLookupKey } from "@/lib/billing";
 import { syncSubscription, userFor } from "@/lib/billing-sync";
-import { PLAN_BY_KEY } from "@/lib/plans";
+import { PACK_BY_KEY, PLAN_BY_KEY, type PackKey } from "@/lib/plans";
 import { getStore } from "@/lib/store";
 
 /**
@@ -51,11 +52,19 @@ export async function POST(req: NextRequest) {
 
   try {
     switch (event.type) {
-      case "checkout.session.completed": {
+      case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded": {
         const s = event.data.object;
         if (s.mode === "subscription" && s.subscription) {
           const subId = typeof s.subscription === "string" ? s.subscription : s.subscription.id;
           await syncSubscription(stripe, await stripe.subscriptions.retrieve(subId), s.client_reference_id);
+        }
+        // A credit pack: add its credits once the money is in (the ref makes a repeat event harmless).
+        const pack = s.metadata?.pack as PackKey | undefined;
+        if (s.mode === "payment" && s.metadata?.app === "zira" && pack && PACK_BY_KEY[pack] && s.payment_status === "paid") {
+          const userId = s.client_reference_id ?? s.metadata.user_id;
+          if (!userId) throw new Error(`pack checkout ${s.id} has no user`);
+          await grantPack(userId, pack, `pack:${s.id}`);
         }
         break;
       }

@@ -21,6 +21,8 @@ export interface Profile {
   next_plan_at: string | null;
   monthly_credits: number;
   bonus_credits: number;
+  /** Extra credits from packs run out on this date (12 months after the latest pack). Null: they never expire. */
+  bonus_expires_at: string | null;
   granted_plan: PlanKey | null;
   onboarded: boolean;
   created_at: string;
@@ -212,7 +214,7 @@ class FileStore implements Store {
       const now = new Date().toISOString();
       d.profiles[id] = {
         id, email, plan: null, subscription_status: null, stripe_customer_id: null, stripe_subscription_id: null,
-        current_period_end: null, cancel_at: null, next_plan: null, next_plan_at: null, monthly_credits: 0, bonus_credits: 0, granted_plan: null, onboarded: false, created_at: now,
+        current_period_end: null, cancel_at: null, next_plan: null, next_plan_at: null, monthly_credits: 0, bonus_credits: 0, bonus_expires_at: null, granted_plan: null, onboarded: false, created_at: now,
       };
     }
     return d.profiles[id];

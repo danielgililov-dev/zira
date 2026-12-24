@@ -12,7 +12,7 @@ export default function TermsPage() {
       <h2>Your account and plan</h2>
       <ul>
         <li>Creating content requires a paid plan. Plans renew monthly until cancelled.</li>
-        <li>Each plan includes credits every billing month. Monthly credits don&apos;t roll over. Bonus credits (welcome credits and refunds) don&apos;t expire while your account is open.</li>
+        <li>Each plan includes credits every billing month. Monthly credits don&apos;t roll over. Members can also buy one-time credit packs; pack credits are used after the monthly credits and expire 12 months after your latest pack purchase. Refunded credits don&apos;t expire while your account is open. Using any credits needs an active plan.</li>
         <li>Credits have no cash value and can&apos;t be transferred or sold.</li>
         <li>Credits for a generation that fails on our side are refunded automatically.</li>
       </ul>

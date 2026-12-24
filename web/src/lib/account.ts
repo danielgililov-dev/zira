@@ -1,5 +1,5 @@
 import "server-only";
-import { PLAN_BY_KEY, type PlanKey } from "./plans";
+import { PACK_BY_KEY, PACK_MONTHS, PLAN_BY_KEY, type PackKey, type PlanKey } from "./plans";
 import { isOwner, LOCAL_USER, type SessionUser } from "./session";
 import { balance, getStore, type Profile } from "./store";
 import { AUTH_ENABLED } from "./supabase/env";
@@ -17,6 +17,8 @@ export interface Me {
   credits: number;
   monthlyCredits: number;
   bonusCredits: number;
+  /** When extra credits from packs run out (null: they don't). */
+  bonusExpires: string | null;
   renews: string | null;
   /** Set when the plan was cancelled and ends on this date instead of renewing. */
   endsAt: string | null;
@@ -46,7 +48,27 @@ async function applyDevPlan(user: SessionUser, p: Profile): Promise<Profile> {
 
 export async function loadProfile(user: SessionUser): Promise<Profile> {
   const p = await getStore().profile(user.id, user.email);
-  return applyDevPlan(user, p);
+  return applyDevPlan(user, await expireExtras(p));
+}
+
+/** Extra credits from packs last 12 months from the latest purchase; after that they're removed (once). */
+async function expireExtras(p: Profile): Promise<Profile> {
+  if (!p.bonus_expires_at || new Date(p.bonus_expires_at).getTime() > Date.now()) return p;
+  const store = getStore();
+  if (p.bonus_credits > 0) await store.grant(p.id, -p.bonus_credits, "bonus", false, "pack_expired", `expire:${p.id}:${p.bonus_expires_at}`);
+  await store.updateProfile(p.id, { bonus_expires_at: null });
+  return store.profile(p.id, p.email);
+}
+
+/** A paid credit pack: adds its credits (once per payment) and restarts the 12-month clock. */
+export async function grantPack(userId: string, pack: PackKey, ref: string) {
+  const def = PACK_BY_KEY[pack];
+  if (!def) throw new Error(`unknown pack ${pack}`);
+  const store = getStore();
+  await store.grant(userId, def.credits, "bonus", false, "credit_pack", ref);
+  const until = new Date();
+  until.setMonth(until.getMonth() + PACK_MONTHS);
+  await store.updateProfile(userId, { bonus_expires_at: until.toISOString() });
 }
 
 export function hasActivePlan(p: Profile) {
@@ -65,6 +87,7 @@ export function toMe(user: SessionUser, p: Profile): Me {
     credits: balance(p),
     monthlyCredits: p.monthly_credits,
     bonusCredits: p.bonus_credits,
+    bonusExpires: p.bonus_credits > 0 ? p.bonus_expires_at : null,
     renews: p.cancel_at ? null : p.current_period_end,
     endsAt: p.cancel_at,
     nextPlan: p.next_plan && !p.cancel_at ? p.next_plan : null,

@@ -28,5 +28,13 @@ for (const p of P.PLANS) {
   const per = Object.entries(P.VIDEO_MODELS).map(([k, m]) => `${(p.credits / P.videoCredits(k, 10)).toFixed(1)} × ${m.label}`).join(", ");
   console.log(`${p.name} ($${p.monthly}, ${p.credits} credits): 10 s videos = ${per}`);
 }
+// Credit packs must earn at least as much per credit as the plans (the credit prices assume the worst plan).
+const floor = Math.min(...P.PLANS.map(P.netPerCredit));
+for (const k of P.CREDIT_PACKS) {
+  const net = (k.price * (1 - P.STRIPE_PCT) - P.STRIPE_FIXED) / k.credits;
+  const ppc = ((k.price / k.credits) * 100).toFixed(2);
+  console.log(`Pack ${k.credits} credits for $${k.price}: ${ppc}¢ a credit, worst-case margin ${((1 - P.MAX_COST_PER_CREDIT / net) * 100).toFixed(1)}%`);
+  if (net < floor) ok = false;
+}
 if (!ok) { console.error("\nFAIL: a price is under the target margin."); process.exit(1); }
 console.log("OK: every tool is at or above the target margin on every plan.");

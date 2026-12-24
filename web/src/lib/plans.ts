@@ -38,6 +38,19 @@ export const STRIPE_PCT = 0.029;
 export const STRIPE_FIXED = 0.3;
 export const TARGET_MARGIN = 0.7;
 
+/**
+ * One-time credit packs, for subscribers who run out before the month ends. Each costs a bit more per credit than the
+ * plans (so a plan or an upgrade stays the better deal) and lasts 12 months from the latest purchase.
+ */
+export const CREDIT_PACKS = [
+  { key: "s", credits: 300, price: 19 },
+  { key: "m", credits: 650, price: 39, best: true },
+  { key: "l", credits: 1400, price: 79 },
+] as const;
+export type PackKey = (typeof CREDIT_PACKS)[number]["key"];
+export const PACK_BY_KEY = Object.fromEntries(CREDIT_PACKS.map((p) => [p.key, p])) as Record<PackKey, (typeof CREDIT_PACKS)[number]>;
+export const PACK_MONTHS = 12;
+
 export function netPerCredit(p: Plan) {
   return (p.monthly * (1 - STRIPE_PCT) - STRIPE_FIXED) / p.credits;
 }

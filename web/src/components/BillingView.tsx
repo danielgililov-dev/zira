@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { post } from "@/lib/client";
-import { PLAN_BY_KEY, PLANS, type PlanKey } from "@/lib/plans";
+import { CREDIT_PACKS, PACK_MONTHS, PLAN_BY_KEY, PLANS, type PackKey, type PlanKey } from "@/lib/plans";
 import { Coin, IconCheck } from "./Icons";
 import { useMe } from "./MeProvider";
 import { PlanPicker } from "./PlanPicker";
@@ -46,6 +46,11 @@ export function BillingView() {
       setNotice("You're subscribed. Your credits will appear in a few seconds.");
       pollForCredits();
     }
+    if (q.get("pack") === "success") {
+      setNotice("Thanks! Your extra credits will appear in a few seconds.");
+      window.history.replaceState(null, "", "/billing");
+      pollForCredits();
+    }
   }, [pollForCredits]);
 
   // Arriving from the plan picker while already subscribed: open the confirmation for that plan.
@@ -87,6 +92,18 @@ export function BillingView() {
     try {
       const { url } = await post<{ url: string }>("/api/billing/portal", {});
       window.location.href = url;
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(null);
+    }
+  };
+
+  const buyPack = async (pack: PackKey) => {
+    setBusy(`pack:${pack}`);
+    setErr(null);
+    try {
+      const { url } = await post<{ url: string }>("/api/billing/pack", { pack });
+      window.location.assign(url);
     } catch (e) {
       setErr((e as Error).message);
       setBusy(null);
@@ -138,12 +155,40 @@ export function BillingView() {
           <div className="rounded-2xl bg-[#1f1f26] p-4">
             <div className="text-muted">Extra credits</div>
             <div className="mt-1 text-xl font-bold">{me.bonusCredits}</div>
-            <div className="mt-1 text-xs text-muted">Refunds for failed videos · never expire</div>
+            <div className="mt-1 text-xs text-muted">{me.bonusExpires ? `From credit packs · last until ${day(me.bonusExpires)}` : "From credit packs and refunds · used after monthly credits"}</div>
           </div>
         </div>
         {err && <p className="mt-3 text-sm text-amber">{err}</p>}
         {me.owner && <p className="mt-3 text-sm text-amber">Owner account: you can create without a plan and aren&apos;t charged credits.</p>}
       </div>
+
+      {manage && (
+        <div id="packs" className="scroll-mt-6 rounded-3xl border border-line bg-panel p-6">
+          <h2 className="font-display text-2xl font-extrabold">Buy extra credits</h2>
+          <p className="mt-1 text-sm text-muted">
+            A one-time top-up, no subscription change. Used after your monthly credits and kept for {PACK_MONTHS} months.
+          </p>
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            {CREDIT_PACKS.map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                onClick={() => buyPack(p.key)}
+                disabled={!!busy}
+                className={`relative flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition hover:border-pink/60 disabled:opacity-60 sm:block sm:p-4 ${"best" in p && p.best ? "border-brand/60 bg-brand/10" : "border-line bg-[#1f1f26]"}`}
+              >
+                {"best" in p && p.best && <span className="absolute -top-2.5 right-3 rounded-full bg-gradient-to-r from-brand to-pink px-2.5 py-0.5 text-[11px] font-bold text-ink">Popular</span>}
+                <div className="flex items-baseline gap-2 sm:block">
+                  <div className="flex items-center gap-1.5 font-display text-2xl font-extrabold"><Coin className="h-5 w-5" />{p.credits.toLocaleString("en-US")}</div>
+                  <div className="text-sm text-muted sm:mt-1">credits</div>
+                </div>
+                <div className="font-display text-xl font-bold sm:mt-3">{busy === `pack:${p.key}` ? "Opening…" : `$${p.price}`}</div>
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-muted">Making a lot every month? Upgrading your plan below gives you more credits for your money.</p>
+        </div>
+      )}
 
       {manage && (
         <div className="rounded-3xl border border-line bg-panel p-6">
