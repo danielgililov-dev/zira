@@ -91,7 +91,8 @@ Supabase, Stripe (test mode), Vercel and Google sign-in are already set up. Befo
 6. **Google sign-in:** publish the OAuth app in Google Cloud.
 7. Replace example art and the Story ideas cards with real Zira-made videos.
 8. **Keep the AI accounts funded:** turn on OpenRouter auto top-up (Credits page: refill when under ~$10, add ~$25)
-   so Seedance never falls back to fal at double the price, and turn on fal auto top-up (Billing: threshold ~$20, top-up ~$50; credits expire
+   so Seedance never falls back to fal at double the price. The "Zira" key also has a $50/month cap (set 24 Dec 2026):
+   raise or remove it in OpenRouter → Keys as customers grow. Then turn on fal auto top-up (Billing: threshold ~$20, top-up ~$50; credits expire
    after 365 days, so keep it modest) with the card Stripe payouts land on. Do the same on BytePlus if it offers it.
 9. **Low-balance alert:** when fal (or BytePlus) rejects a job for an empty balance, send an owner alert through
    `web/src/lib/alert.ts` (needs `ZIRA_ALERT_WEBHOOK`, a Discord or Slack webhook). Users are already refunded.
