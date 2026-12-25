@@ -142,7 +142,7 @@ export function ModelMenu<K extends string>({ options, value, onChange, icon }: 
           {o.label}
           {o.badge && <span className="whitespace-nowrap rounded-full bg-pink/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-pink">{o.badge}</span>}
         </span>
-        <span className="block truncate text-sm text-muted">{o.note}</span>
+        <span className="block text-sm leading-snug text-muted">{o.note}</span>
       </span>
     </>
   );

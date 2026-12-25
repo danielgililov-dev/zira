@@ -51,7 +51,7 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
         const kind = g.tool === "character" ? "character" : "image";
         const name = (kind === "character" && g.name?.replace(/[^\w]/g, "")) || "Image1";
         setRefs([{ refId: g.id, name, thumb: g.output.url, kind }]);
-        setPrompt((p) => p || `@${name} `);
+        setPrompt((p) => (p ? (kind === "character" ? p.replaceAll("@Me", `@${name}`) : p) : `@${name} `));
       })
       .catch(() => {});
   }, [initialRef]);
@@ -65,6 +65,8 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
     const g = characters[0];
     const name = g.name?.replace(/[^\w]/g, "") || "Character";
     setRefs((r) => (r.length ? r : [{ refId: g.id, name, thumb: g.output!.url, kind: "character" }]));
+    // Ideas and examples say "@Me": make them about the user's own character.
+    setPrompt((p) => p.replaceAll("@Me", `@${name}`));
   }, [characters, initialRef]);
   const lead = refs.find((r) => r.kind === "character")?.name;
 

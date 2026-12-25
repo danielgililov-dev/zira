@@ -58,6 +58,7 @@ export function ImageTool({ initialRef, initialPrompt }: { initialRef?: string; 
     const g = characters[0];
     const name = g.name?.replace(/[^\w]/g, "") || "Character";
     setRefs((r) => (r.length ? r : [{ refId: g.id, name, thumb: g.output!.url, kind: "character" }]));
+    setPrompt((p) => p.replaceAll("@Me", `@${name}`));
   }, [characters, initialRef]);
   const lead = refs.find((r) => r.kind === "character")?.name;
 

@@ -86,15 +86,15 @@ export const IMAGE_SIZE_NOTES: Record<ImageSize, string> = { "1K": "For video", 
 
 export const IMAGE_MODELS = {
   nb2: {
-    label: "Nano Banana 2", note: "Fast, sharp, keeps characters consistent", badge: "Recommended",
+    label: "Nano Banana 2", note: "Fast and sharp", badge: "Recommended",
     sizes: { "1K": 0.085, "2K": 0.125, "4K": 0.165 } as Partial<Record<ImageSize, number>>,
   },
   nbpro: {
-    label: "Nano Banana Pro", note: "Most detail and the best text", badge: "Best quality",
+    label: "Nano Banana Pro", note: "Most detail, best text", badge: "Best quality",
     sizes: { "1K": 0.155, "2K": 0.155, "4K": 0.305 } as Partial<Record<ImageSize, number>>,
   },
   seedream: {
-    label: "Seedream 4.5", note: "Cheapest · bright, detailed scenes", badge: null,
+    label: "Seedream 4.5", note: "Cheapest, bright colors", badge: null,
     sizes: { "2K": 0.045, "4K": 0.045 } as Partial<Record<ImageSize, number>>,
   },
 } as const;
