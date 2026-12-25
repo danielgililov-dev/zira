@@ -54,3 +54,8 @@ export async function download(url: string, name: string) {
   a.click();
   a.remove();
 }
+
+/** A video URL that makes phones (iPhone Safari especially) show the first frame instead of a black box. */
+export function videoPreview(url: string) {
+  return url.includes("#") ? url : `${url}#t=0.1`;
+}

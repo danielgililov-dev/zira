@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { api, download, type Generation } from "@/lib/client";
+import { api, download, type Generation, videoPreview } from "@/lib/client";
 import { BRIEF_MOODS, BRIEF_SHAPES, type Brief } from "@/lib/brief";
 import { AGENT_CREDITS } from "@/lib/plans";
 import { Coin, IconCheck, IconChevron, IconDownload, IconPlus, IconSparkle, IconUser, IconX } from "../Icons";
@@ -408,7 +408,7 @@ export function Library({ items, onPick, emptyText, aspect = "aspect-[3/4]" }: {
               title={g.prompt}
             >
               {g.output?.kind === "video" ? (
-                <video src={g.output.url} muted playsInline preload="metadata" className={`${aspect} w-full bg-black object-cover`} />
+                <video src={videoPreview(g.output.url)} muted playsInline preload="metadata" className={`${aspect} w-full bg-black object-cover`} />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={g.output!.url} alt={g.name ?? g.prompt} className={`${aspect} w-full object-cover`} />

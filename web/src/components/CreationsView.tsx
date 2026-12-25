@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { api, download, type Generation } from "@/lib/client";
+import { api, download, type Generation, videoPreview } from "@/lib/client";
 import { IconDownload, IconFilm, IconTrash } from "./Icons";
 
 const TABS = [
@@ -66,7 +66,7 @@ export function CreationsView() {
               <div className="relative aspect-[3/4] bg-[#1f1f26]">
                 {g.status === "succeeded" && g.output ? (
                   g.output.kind === "video" ? (
-                    <video src={g.output.url} muted loop playsInline controls className="h-full w-full object-cover" />
+                    <video src={videoPreview(g.output.url)} muted loop playsInline controls preload="metadata" className="h-full w-full object-cover" />
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={g.output.url} alt={g.name ?? g.prompt} className="h-full w-full object-cover" />

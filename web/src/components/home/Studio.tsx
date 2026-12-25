@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, type Generation } from "@/lib/client";
+import { api, type Generation, videoPreview } from "@/lib/client";
 import { AGENT_CREDITS, CHARACTER_CREDITS } from "@/lib/plans";
 import { IconArrow, IconPlay, IconPlus } from "../Icons";
 import { useMe } from "../MeProvider";
@@ -140,7 +140,7 @@ export function Studio() {
           <div className="no-scrollbar mt-4 flex gap-4 overflow-x-auto pb-1">
             {videos.slice(0, 8).map((v) => (
               <Link key={v.id} href="/creations" className="relative h-64 w-36 shrink-0 overflow-hidden rounded-3xl border border-white/10 bg-black">
-                <video src={v.output!.url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                <video src={videoPreview(v.output!.url)} muted playsInline preload="metadata" className="h-full w-full object-cover" />
                 <span className="absolute left-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-black/60"><IconPlay className="h-4 w-4" /></span>
               </Link>
             ))}

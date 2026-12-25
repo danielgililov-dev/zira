@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { api, post, type Generation } from "@/lib/client";
+import { api, post, type Generation, videoPreview } from "@/lib/client";
 import { PROMPT_MAX } from "@/lib/plans";
 import { Coin, IconArrow, IconSparkle } from "../Icons";
 import { useMe } from "../MeProvider";
@@ -118,7 +118,7 @@ export function CreateButton({ credits, busy, disabled, onClick, label = "Create
 export function Media({ gen, className = "" }: { gen: Generation; className?: string }) {
   if (!gen.output) return null;
   return gen.output.kind === "video" ? (
-    <video src={gen.output.url} controls playsInline loop className={`w-full rounded-2xl bg-black ${className}`} />
+    <video src={videoPreview(gen.output.url)} controls playsInline loop preload="metadata" className={`w-full rounded-2xl bg-black ${className}`} />
   ) : (
     // eslint-disable-next-line @next/next/no-img-element -- generated files from many hosts
     <img src={gen.output.url} alt={gen.name ?? gen.prompt} className={`w-full rounded-2xl bg-[#1f1f26] ${className}`} />
