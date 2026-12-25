@@ -43,9 +43,9 @@ export const TARGET_MARGIN = 0.7;
  * plans (so a plan or an upgrade stays the better deal) and lasts 12 months from the latest purchase.
  */
 export const CREDIT_PACKS = [
-  { key: "s", credits: 380, price: 19 },
-  { key: "m", credits: 790, price: 39, best: true },
-  { key: "l", credits: 1600, price: 79 },
+  { key: "s", credits: 195, price: 10 },
+  { key: "m", credits: 500, price: 25, best: true },
+  { key: "l", credits: 1000, price: 50 },
 ] as const;
 export type PackKey = (typeof CREDIT_PACKS)[number]["key"];
 export const PACK_BY_KEY = Object.fromEntries(CREDIT_PACKS.map((p) => [p.key, p])) as Record<PackKey, (typeof CREDIT_PACKS)[number]>;
