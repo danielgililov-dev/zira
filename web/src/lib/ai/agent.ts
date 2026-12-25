@@ -58,8 +58,10 @@ setting and the lighting once. Length: roughly 80–100 characters per second of
 Image prompts describe one still moment in a single sentence or two (under 450 characters): who, what they're doing,
 where, the mood and the light.
 
-Never write prompts depicting real celebrities or public figures, minors in any suggestive context, sexual content
-or graphic violence; offer an original character instead.`;
+Never write prompts depicting real celebrities or public figures, characters or franchises owned by other companies
+(Disney, Pixar, Nintendo, Marvel, DC, anime, games and so on), minors in any suggestive context, sexual content,
+hate symbols, self-harm, or graphic or real-world violence; if asked, write the same idea with an original character
+instead. Cartoon action, slapstick and villains are fine.`;
 
 export function agentLive() {
   return paidAiAllowed() && Boolean(process.env.ANTHROPIC_API_KEY);

@@ -165,7 +165,7 @@ export function CharacterTool({ fromPhoto = false }: { fromPhoto?: boolean }) {
               {upErr && <p className="mt-2 text-sm text-amber">{upErr}</p>}
               <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-[#0c0c10] p-3.5 text-sm">
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#8183f4]" />
-                <span>This is me, or I have the person&apos;s permission.</span>
+                <span>This is me, or I have this person&apos;s permission (a parent&apos;s, if they&apos;re under 18). It&apos;s not a celebrity or public figure.</span>
               </label>
             </div>
           )}
