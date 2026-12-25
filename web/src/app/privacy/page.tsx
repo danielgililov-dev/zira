@@ -20,8 +20,6 @@ export default function PrivacyPage() {
       <p>You can delete any creation from My creations. To delete your account and data, contact us at <ContactLine />.</p>
       <h2>Retention</h2>
       <p>We keep your creations until you delete them or close your account, and billing records as long as the law requires.</p>
-      <h2>Children</h2>
-      <p>Zira isn&apos;t meant for children under 13, and we don&apos;t knowingly collect their information. If you think a child under 13 has an account, contact us at <ContactLine /> and we&apos;ll delete it.</p>
     </LegalPage>
   );
 }

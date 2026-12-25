@@ -27,7 +27,7 @@ export default function LoginPage() {
         </div>
         <p className="mt-6 text-xs text-muted">
           By continuing you agree to our <Link href="/terms" className="underline">Terms</Link> and{" "}
-          <Link href="/privacy" className="underline">Privacy Policy</Link>, confirm you&apos;re 13 or older (with a parent&apos;s OK if under 18), and agree to only create original characters.
+          <Link href="/privacy" className="underline">Privacy Policy</Link>, and to only create original characters.
         </p>
       </div>
     </main>
