@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FULL_PROMPT_BY_IMG } from "@/lib/ideas";
 import {
   AGENT_CREDITS, CHARACTER_CREDITS, CHEAPEST_VIDEO_MODEL, IMAGE_CREDITS, PLANS, imageCredits, videoCredits,
 } from "@/lib/plans";
@@ -18,7 +19,8 @@ const IDEAS = [
   { title: "Neon ride", img: "/home/wall/neon-ride.webp", prompt: "@Me races my dog through a neon city at night on a scooter, lights streaking past." },
   { title: "Space cat", img: "/home/wall/space-cat.webp", prompt: "A chubby orange cat floats through a space station, chasing a fish that drifted out of its bowl." },
   { title: "Big night", img: "/home/ideas.webp", prompt: "Grandma gasps on stage at a fancy gala as the crowd cheers her name." },
-  { title: "Magic study", img: "/home/image.webp", prompt: "@Me opens an old book at midnight and glowing dragons swirl out of the pages." },
+  { title: "Magic study", img: "/home/image.webp", prompt: "@Me opens an old book at midnight and glowing dragons swirl out of the pages.",
+    full: 'Shot 1: at midnight in a dusty library, @Me blows dust off an old book: "What\'s this?" Shot 2: the book creaks open and glowing dragons swirl out of the pages. Shot 3: the tiny dragons loop around @Me\'s head as @Me laughs and ducks. Shot 4: one dragon lands on @Me\'s finger and bows; @Me whispers: "Best homework ever." Magical golden glow, floating sparkles, whimsical pacing.' },
 ];
 
 export function InMotion() {
@@ -62,7 +64,7 @@ export function InMotion() {
         </div>
         <div className="mt-4 grid flex-1 grid-cols-3 gap-2">
           {IDEAS.map((x) => (
-            <Link key={x.title} href={`/video?prompt=${encodeURIComponent(x.prompt)}`} className="group relative overflow-hidden rounded-xl">
+            <Link key={x.title} href={`/video?prompt=${encodeURIComponent(("full" in x ? x.full : undefined) ?? FULL_PROMPT_BY_IMG[x.img] ?? x.prompt)}`} className="group relative overflow-hidden rounded-xl">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={x.img} alt={x.title} className="aspect-[3/4] h-full w-full object-cover transition duration-500 group-hover:scale-105" />
               <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2 pb-2 pt-6 text-xs font-bold">{x.title}</span>
