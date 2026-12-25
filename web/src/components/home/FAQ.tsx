@@ -2,7 +2,7 @@ const QA: [string, string][] = [
   ["Do I need experience?", "No. Pick a preset and describe a character in plain words, or upload a photo of yourself, and Zira draws them as a cartoon from every angle. Then @mention them in a video prompt."],
   ["Do I need a paid plan?", "Yes, generating needs a plan; plans start at $9/month. You can look around every tool first and see exactly what each thing costs."],
   ["How do credits work?", "Each plan gives you credits every month. Every tool shows its price on the Create button before you start. If a generation fails, the credits come straight back."],
-  ["Which video model should I pick?", "Seedance 2.5 looks best. Seedance Flash is cheaper and great for drafts: 480p (Seedance 2.5 Flash) is the cheapest, 720p HD (the newer Seedance 2.6 Flash) is sharper. The credit price is shown next to each one before you create."],
+  ["Which video model should I pick?", "Seedance 2.5 looks best. Seedance 2.6 Flash is cheaper, faster and great for most videos, in 720p HD. The credit price is shown next to each one before you create."],
   ["Will my character look the same in every video?", "That's the point of the character sheet: Zira saves your character from the front, sides and back and uses that sheet as the reference for every new image and video."],
   ["Can I turn myself into a cartoon?", "Yes. In Characters, choose From a photo and upload a clear photo of yourself. You can use a photo of someone else only with their permission (and only your own child's photo)."],
   ["Can I make videos of celebrities?", "No. Celebrities, public figures and other people's characters are blocked."],

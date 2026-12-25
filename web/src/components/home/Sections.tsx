@@ -113,9 +113,8 @@ export function HomePricing() {
   const made: { Icon: typeof IconUser; title: string; note: string; credits: string }[] = [
     { Icon: IconUser, title: "Character sheet", note: "Every angle, used in every video", credits: `${CHARACTER_CREDITS} credits` },
     { Icon: IconImage, title: "Image", note: "Nano Banana, Seedream", credits: `from ${imageCredits("seedream", "2K")} credits` },
-    { Icon: IconFilm, title: "5-second video", note: "Seedance 2.5 Flash · with sound", credits: `${videoCredits(DEFAULT_VIDEO_MODEL, 5)} credits` },
-    { Icon: IconFilm, title: "10-second video", note: "Seedance 2.5 Flash · 480p", credits: `${video} credits` },
-    { Icon: IconFilm, title: "10-second HD video", note: "Seedance 2.6 Flash · 720p", credits: `${videoCredits("flash720", 10)} credits` },
+    { Icon: IconFilm, title: "5-second video", note: "Seedance 2.6 Flash · with sound", credits: `${videoCredits(DEFAULT_VIDEO_MODEL, 5)} credits` },
+    { Icon: IconFilm, title: "10-second HD video", note: "Seedance 2.6 Flash · 720p", credits: `${video} credits` },
     { Icon: IconBolt, title: "10-second best quality", note: "Seedance 2.5 · 720p", credits: `${videoCredits("seedance", 10)} credits` },
     { Icon: IconSparkle, title: "Prompt Assistant", note: "Your idea, as a ready prompt", credits: `${AGENT_CREDITS} credits` },
   ];
@@ -196,7 +195,7 @@ export function HomePricing() {
           ))}
         </div>
         <p className="mt-4 text-xs text-muted">
-          Short video = 5 seconds on Seedance 2.5 Flash with sound. The exact price is on the button before every creation, and
+          Short video = 5 seconds on Seedance 2.6 Flash with sound. The exact price is on the button before every creation, and
           failed creations give your credits back.
         </p>
       </div>

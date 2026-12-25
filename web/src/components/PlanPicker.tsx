@@ -15,7 +15,7 @@ function makes(p: Plan) {
   return [
     `${n(CHARACTER_CREDITS)} characters (every angle)`,
     `${n(IMAGE_CREDITS)} images`,
-    `${n(videoCredits("flash480", 10))} ten-second videos on Seedance 2.5 Flash, or ${n(videoCredits("seedance", 10))} on Seedance 2.5`,
+    `${n(videoCredits("flash720", 10))} ten-second videos on Seedance 2.6 Flash, or ${n(videoCredits("seedance", 10))} on Seedance 2.5`,
     `${n(AGENT_CREDITS)} prompt-helper messages`,
   ];
 }
@@ -92,7 +92,7 @@ export function PlanPicker({ onBack, compact = false }: { onBack?: () => void; c
                 Enough for up to {Math.floor(plus.credits / PROJECT_CREDITS)} character + short-video projects.
               </span>
               <span className="mt-1 block text-sm text-muted">
-                Each includes one character and one 10-second Seedance 2.5 Flash video, excluding retries.
+                Each includes one character and one 10-second Seedance 2.6 Flash video, excluding retries.
               </span>
             </span>
           </li>

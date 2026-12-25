@@ -26,7 +26,6 @@ const CHARACTER_MODEL = OPENROUTER_IMAGE.nbpro;
 export const OPENROUTER_MODELS: Record<VideoModel, { id: string; resolution: string }> = {
   seedance: { id: "bytedance/seedance-2.5", resolution: "720p" },
   flash720: { id: "bytedance/seedance-2.6-flash", resolution: "720p" }, // since 25 Dec 2026 (2.6 Flash has no 480p)
-  flash480: { id: "bytedance/seedance-2.5-flash", resolution: "480p" },
 };
 
 function key() {

@@ -122,27 +122,25 @@ export function imageCredits(model: ImageModel, size: ImageSize) {
 /**
  * Video models, cheapest first. Every one makes the whole clip in one call: several shots, sound (effects, voices
  * with lip-sync) and your characters from their reference sheets. Prices are per second with sound on (every video
- * has sound), at OpenRouter's rates (24 Dec 2026). Kling was removed on 24 Dec 2026: old Kling videos stay in libraries.
+ * has sound), at OpenRouter's rates (24 Dec 2026). Kling (24 Dec) and 480p Flash (25 Dec 2026)
+ * were removed: their old videos stay in libraries.
  */
 export const VIDEO_MODELS = {
-  flash480: {
-    label: "Seedance 2.5 Flash", note: "Cheapest · 480p · 4–30 s", perSec: 0.0673, min: 4, max: 30, resolution: "480p",
-  },
   flash720: {
-    label: "Seedance 2.6 Flash", note: "Newest · 720p HD · 4–30 s", perSec: 0.102, min: 4, max: 30, resolution: "720p",
+    label: "Seedance 2.6 Flash", note: "Fast and cheap · 720p HD · 4–30 s", perSec: 0.102, min: 4, max: 30, resolution: "720p",
   },
   seedance: {
     label: "Seedance 2.5", note: "Best quality · 720p · 4–30 s", perSec: 0.231, min: 4, max: 30, resolution: "720p",
   },
 } as const;
 export type VideoModel = keyof typeof VIDEO_MODELS;
-export const DEFAULT_VIDEO_MODEL: VideoModel = "flash480";
+export const DEFAULT_VIDEO_MODEL: VideoModel = "flash720";
 
 /** How the video tool shows the models: a family in the model menu, its quality options in Settings. */
 export const VIDEO_FAMILIES = [
   {
-    key: "flash", label: "Seedance Flash", note: "Fast and cheap · 4–30 s", badge: "Recommended",
-    qualities: [{ label: "480p · 2.5", model: "flash480" }, { label: "720p HD · 2.6", model: "flash720" }],
+    key: "flash", label: "Seedance 2.6 Flash", note: "Fast and cheap · 4–30 s", badge: "Recommended",
+    qualities: [{ label: "720p HD", model: "flash720" }],
   },
   {
     key: "seedance", label: "Seedance 2.5", note: "Best acting and detail · 4–30 s", badge: "Best quality",
