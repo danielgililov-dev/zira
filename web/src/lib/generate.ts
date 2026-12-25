@@ -207,9 +207,10 @@ const LEASE_MS = 240_000; // long enough to download a finished video and draw c
  */
 export async function refreshGeneration(userId: string, gen: Generation): Promise<Generation> {
   if (gen.status !== "running" && gen.status !== "queued") return gen;
-  if (Date.now() - new Date(gen.created_at).getTime() > MAX_RUNTIME_MS) {
-    return fail(userId, gen, "This took too long and was stopped. Your credits were refunded.");
-  }
+  // Someone may come back long after leaving: always ask the provider first, so a finished (and paid for) video
+  // is delivered instead of being written off as too slow.
+  const tooOld = Date.now() - new Date(gen.created_at).getTime() > MAX_RUNTIME_MS;
+  const giveUp = (g: Generation) => fail(userId, g, "This took too long and was stopped. Your credits were refunded.");
   if (Number(gen.provider_state.leaseUntil ?? 0) > Date.now()) return gen;
   const store = getStore();
   const leased = await store.updateGenerationIf(gen.id, gen.updated_at, {
@@ -221,9 +222,11 @@ export async function refreshGeneration(userId: string, gen: Generation): Promis
   const current = { ...leased, provider_state: state };
   try {
     const step = await getProvider(current.provider).poll(current);
+    if (step.state === "running" && tooOld) return await giveUp(current);
     return await applyStep(userId, current, step);
   } catch (e) {
     console.error("generation poll", gen.id, e);
+    if (tooOld) return giveUp(current);
     await alert("ai-poll", `Checking a ${gen.tool} job failed: ${String(e).slice(0, 200)}`);
     // Release the lease so the next poll retries.
     return store.updateGeneration(gen.id, { provider_state: state });
