@@ -127,10 +127,10 @@ export function imageCredits(model: ImageModel, size: ImageSize) {
  */
 export const VIDEO_MODELS = {
   flash720: {
-    label: "Seedance 2.6 Flash", note: "Fast and cheap · 720p HD · 4–30 s", perSec: 0.102, min: 4, max: 30, resolution: "720p",
+    label: "Seedance 2.6 Flash", note: "Fast and cheap · 720p HD", perSec: 0.102, min: 4, max: 30, resolution: "720p",
   },
   seedance: {
-    label: "Seedance 2.5", note: "Best quality · 720p · 4–30 s", perSec: 0.231, min: 4, max: 30, resolution: "720p",
+    label: "Seedance 2.5", note: "Best quality · 720p", perSec: 0.231, min: 4, max: 30, resolution: "720p",
   },
 } as const;
 export type VideoModel = keyof typeof VIDEO_MODELS;
@@ -141,11 +141,11 @@ export const CHEAPEST_VIDEO_MODEL: VideoModel = "flash720";
 /** How the video tool shows the models: a family in the model menu, its quality options in Settings. */
 export const VIDEO_FAMILIES = [
   {
-    key: "flash", label: "Seedance 2.6 Flash", note: "Fast and cheap · 4–30 s", badge: "Recommended",
+    key: "flash", label: "Seedance 2.6 Flash", note: "Fast and cheap", badge: "Recommended",
     qualities: [{ label: "720p HD", model: "flash720" }],
   },
   {
-    key: "seedance", label: "Seedance 2.5", note: "Best acting and detail · 4–30 s", badge: "Best quality",
+    key: "seedance", label: "Seedance 2.5", note: "Best acting and detail", badge: "Best quality",
     qualities: [{ label: "720p", model: "seedance" }],
   },
 ] as const satisfies readonly { key: string; label: string; note: string; badge: string | null; qualities: readonly { label: string; model: VideoModel }[] }[];
