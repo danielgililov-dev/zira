@@ -157,14 +157,16 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
           <ImageRefs value={refs} onChange={setRefs} maxTotal={VIDEO_REFS_MAX} label="Your own images" />
 
           <SettingsSection summary={`${quality} · ${aspect}${captions ? ` · ${CAPTION_STYLES[captions].label} captions` : ""}`}>
-            <div>
-              <Label aside="Higher costs more">Quality</Label>
-              <Pills
-                options={family.qualities.map((q) => ({ value: q.model as VideoModel, label: q.label, note: <Credits n={videoCredits(q.model, clampSeconds(q.model, seconds))} /> }))}
-                value={model}
-                onChange={setModel}
-              />
-            </div>
+            {family.qualities.length > 1 && (
+              <div>
+                <Label aside="Higher costs more">Quality</Label>
+                <Pills
+                  options={family.qualities.map((q) => ({ value: q.model as VideoModel, label: q.label, note: <Credits n={videoCredits(q.model, clampSeconds(q.model, seconds))} /> }))}
+                  value={model}
+                  onChange={setModel}
+                />
+              </div>
+            )}
             <div>
               <Label>Shape</Label>
               <Pills options={ASPECTS.map((a) => ({ value: a, label: a, note: SHAPE_NOTES[a] }))} value={aspect} onChange={setAspect} />
