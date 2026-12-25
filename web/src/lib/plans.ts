@@ -134,7 +134,9 @@ export const VIDEO_MODELS = {
   },
 } as const;
 export type VideoModel = keyof typeof VIDEO_MODELS;
-export const DEFAULT_VIDEO_MODEL: VideoModel = "flash720";
+/** The video tool starts on the best model; prices on the website quote the cheapest one. */
+export const DEFAULT_VIDEO_MODEL: VideoModel = "seedance";
+export const CHEAPEST_VIDEO_MODEL: VideoModel = "flash720";
 
 /** How the video tool shows the models: a family in the model menu, its quality options in Settings. */
 export const VIDEO_FAMILIES = [
@@ -169,8 +171,8 @@ export const CHARACTER_CREDITS = creditsFor(COSTS.characterSheet);
 export const IMAGE_CREDITS = imageCredits(DEFAULT_IMAGE_MODEL, "1K");
 export const AGENT_CREDITS = creditsFor(COSTS.agentMessage);
 
-/** A "project": one character + one 10-second video on the default model. */
-export const PROJECT_CREDITS = CHARACTER_CREDITS + videoCredits(DEFAULT_VIDEO_MODEL, 10);
+/** A "project": one character + one 10-second video on the cheapest model. */
+export const PROJECT_CREDITS = CHARACTER_CREDITS + videoCredits(CHEAPEST_VIDEO_MODEL, 10);
 
 export const PROMPT_MAX = 500;
 

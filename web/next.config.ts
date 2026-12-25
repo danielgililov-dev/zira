@@ -2,6 +2,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Captions: ffmpeg and the caption fonts ship with the routes that finish videos.
+  serverExternalPackages: ["ffmpeg-static"],
+  outputFileTracingIncludes: {
+    "/api/generations/[id]": ["./node_modules/ffmpeg-static/ffmpeg", "./public/fonts/**"],
+    "/api/generate": ["./node_modules/ffmpeg-static/ffmpeg", "./public/fonts/**"],
+  },
   async headers() {
     return [
       {

@@ -34,6 +34,8 @@ export interface GenOutput {
   url: string;
   kind: "image" | "video" | "text";
   text?: string;
+  /** Videos made with captions on: whether they were drawn ("no-speech": nobody talks in it). */
+  captioned?: "yes" | "no-speech" | "failed";
 }
 
 export interface Generation {

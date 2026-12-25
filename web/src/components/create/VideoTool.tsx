@@ -1,5 +1,7 @@
 "use client";
 
+import { CAPTION_STYLES, DEFAULT_CAPTION_STYLE, type CaptionStyle } from "@/lib/captionStyles";
+import { CaptionPicker } from "./Captions";
 import { useEffect, useRef, useState } from "react";
 import { ASPECTS, type Aspect } from "@/lib/ai/prompts";
 import { api, type Generation } from "@/lib/client";
@@ -27,6 +29,8 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
   const [model, setModel] = useState<VideoModel>(DEFAULT_VIDEO_MODEL);
   const [seconds, setSeconds] = useState(10);
   const [aspect, setAspect] = useState<Aspect>("9:16");
+  const [captions, setCaptions] = useState<CaptionStyle | null>(null);
+  const [lastCaption, setLastCaption] = useState<CaptionStyle>(DEFAULT_CAPTION_STYLE);
   const [refs, setRefs] = useState<PickedRef[]>([]);
   const [view, setView] = useState<View>("latest");
   const [picked, setPicked] = useState<Generation | null>(null);
@@ -74,6 +78,7 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
       prompt,
       params: {
         model, seconds: length, aspect,
+        ...(captions ? { captions } : {}),
         refIds: ids.map((r) => r.refId),
         uploadUrls: uploads.map((r) => r.uploadUrl),
         refNames: [...ids, ...uploads].map((r) => r.name),
@@ -151,7 +156,7 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
           <CharacterChips value={refs} onChange={setRefs} max={VIDEO_CHARACTERS_MAX} maxTotal={VIDEO_REFS_MAX} />
           <ImageRefs value={refs} onChange={setRefs} maxTotal={VIDEO_REFS_MAX} label="Your own images" />
 
-          <SettingsSection summary={`${quality} · ${aspect}`}>
+          <SettingsSection summary={`${quality} · ${aspect}${captions ? ` · ${CAPTION_STYLES[captions].label} captions` : ""}`}>
             <div>
               <Label aside="Higher costs more">Quality</Label>
               <Pills
@@ -164,6 +169,7 @@ export function VideoTool({ initialRef, initialPrompt }: { initialRef?: string; 
               <Label>Shape</Label>
               <Pills options={ASPECTS.map((a) => ({ value: a, label: a, note: SHAPE_NOTES[a] }))} value={aspect} onChange={setAspect} />
             </div>
+            <CaptionPicker value={captions} onChange={setCaptions} last={lastCaption} onLast={setLastCaption} />
             <p className="text-sm text-muted">Rendering takes a few minutes. You can leave the page; it&apos;ll be waiting in My videos.</p>
           </SettingsSection>
         </FormCard>

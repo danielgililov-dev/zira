@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  AGENT_CREDITS, CHARACTER_CREDITS, DEFAULT_VIDEO_MODEL, IMAGE_CREDITS, PLANS, imageCredits, videoCredits,
+  AGENT_CREDITS, CHARACTER_CREDITS, CHEAPEST_VIDEO_MODEL, IMAGE_CREDITS, PLANS, imageCredits, videoCredits,
 } from "@/lib/plans";
 import { IconArrow, IconBolt, IconCheck, IconFilm, IconImage, IconSparkle, IconUser } from "../Icons";
 import { FAQ } from "./FAQ";
@@ -86,7 +86,7 @@ const perCredit = (p: (typeof PLANS)[number]) => p.monthly / p.credits;
 /** Each plan steps up from the last: same tools everywhere, so the cards sell the real differences (amount and value). */
 function planPerks(i: number): { lead: string; items: string[] } {
   const p = PLANS[i];
-  const shortVid = videoCredits(DEFAULT_VIDEO_MODEL, 5);
+  const shortVid = videoCredits(CHEAPEST_VIDEO_MODEL, 5);
   const videos = Math.floor(p.credits / shortVid);
   const images = Math.floor(p.credits / IMAGE_CREDITS);
   if (i === 0) {
@@ -109,11 +109,11 @@ function planPerks(i: number): { lead: string; items: string[] } {
 }
 
 export function HomePricing() {
-  const video = videoCredits(DEFAULT_VIDEO_MODEL, 10);
+  const video = videoCredits(CHEAPEST_VIDEO_MODEL, 10);
   const made: { Icon: typeof IconUser; title: string; note: string; credits: string }[] = [
     { Icon: IconUser, title: "Character sheet", note: "Every angle, used in every video", credits: `${CHARACTER_CREDITS} credits` },
     { Icon: IconImage, title: "Image", note: "Nano Banana, Seedream", credits: `from ${imageCredits("seedream", "2K")} credits` },
-    { Icon: IconFilm, title: "5-second video", note: "Seedance 2.6 Flash · with sound", credits: `${videoCredits(DEFAULT_VIDEO_MODEL, 5)} credits` },
+    { Icon: IconFilm, title: "5-second video", note: "Seedance 2.6 Flash · with sound", credits: `${videoCredits(CHEAPEST_VIDEO_MODEL, 5)} credits` },
     { Icon: IconFilm, title: "10-second HD video", note: "Seedance 2.6 Flash · 720p", credits: `${video} credits` },
     { Icon: IconBolt, title: "10-second best quality", note: "Seedance 2.5 · 720p", credits: `${videoCredits("seedance", 10)} credits` },
     { Icon: IconSparkle, title: "Prompt Assistant", note: "Your idea, as a ready prompt", credits: `${AGENT_CREDITS} credits` },

@@ -360,6 +360,8 @@ export function LatestResult({ shown, busy, error, busyTitle, busyText, empty, a
             <Media gen={shown} className="max-h-full w-auto max-w-full object-contain" />
           </div>
           {me?.signedIn && !me.aiLive && <p className="mt-2 text-xs text-muted">Preview mode: real AI generation switches on after approval.</p>}
+          {shown.output?.captioned === "no-speech" && <p className="mt-2 text-xs text-muted">No one talks in this video, so it has no captions.</p>}
+          {shown.output?.captioned === "failed" && <p className="mt-2 text-xs text-muted">Captions couldn&apos;t be added this time, so here&apos;s the video without them.</p>}
           <div className="mt-4 flex flex-wrap justify-center gap-3">
             <button
               type="button"

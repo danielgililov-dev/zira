@@ -1,6 +1,7 @@
 import "server-only";
 import { alert } from "./alert";
 import { getProvider } from "./ai";
+import { isCaptionStyle } from "./captionStyles";
 import { AGES, ASPECTS, CHARACTER_BASES, type VideoRef } from "./ai/prompts";
 import { persistOutput } from "./files";
 import {
@@ -102,7 +103,7 @@ export function checkRequest(body: GenRequest): Checked {
         throw new GenError(`A video can use up to ${VIDEO_REFS_MAX} characters and images in total.`);
       }
       return {
-        tool, prompt, name: null, params: { model, seconds, aspect, refIds, uploadUrls },
+        tool, prompt, name: null, params: { model, seconds, aspect, refIds, uploadUrls, ...(isCaptionStyle(p.captions) ? { captions: p.captions } : {}) },
         credits: videoCredits(model, seconds), refId: null, uploadUrl: null, refIds, uploadUrls,
         refNames: (Array.isArray(p.refNames) ? p.refNames : []).map((x) => (typeof x === "string" && /^\w{1,40}$/.test(x) ? x : null)),
       };
@@ -197,7 +198,7 @@ export async function refund(userId: string, gen: Generation) {
 }
 
 const MAX_RUNTIME_MS = 30 * 60 * 1000;
-const LEASE_MS = 90_000;
+const LEASE_MS = 240_000; // long enough to download a finished video and draw captions on it
 
 /**
  * Brings a running job up to date. Called when the browser polls for it.

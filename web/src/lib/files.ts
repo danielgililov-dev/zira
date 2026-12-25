@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { DATA_DIR } from "./datadir";
+import { isCaptionStyle } from "./captionStyles";
 import type { GenOutput, Generation } from "./store";
 import { SUPABASE_URL } from "./supabase/env";
 
@@ -54,9 +55,25 @@ export async function persistOutput(gen: Generation, out: GenOutput): Promise<Ge
     const type = sent.startsWith(out.kind === "video" ? "video/" : "image/") ? sent : out.kind === "video" ? "video/mp4" : "image/png";
     const ext = type.includes("mp4") ? "mp4" : type.includes("webp") ? "webp" : type.includes("jpeg") ? "jpg" : "png";
     const key = `${gen.user_id}/${gen.id}.${ext}`;
-    const { error } = await s.upload(key, Buffer.from(await r.arrayBuffer()), { contentType: type, upsert: true });
+    let data: Buffer = Buffer.from(await r.arrayBuffer());
+    let captioned: GenOutput["captioned"];
+    const style = gen.params.captions;
+    if (out.kind === "video" && isCaptionStyle(style)) {
+      // Captions are an extra: if drawing them fails, the video is still delivered without them.
+      try {
+        const { captionVideo } = await import("./captions");
+        const names = (Array.isArray(gen.params.refs) ? gen.params.refs : []).map((x) => String((x as { name?: unknown }).name ?? "")).filter(Boolean);
+        const withCaptions = await captionVideo(data, style, names);
+        captioned = withCaptions ? "yes" : "no-speech";
+        if (withCaptions) data = withCaptions;
+      } catch (e) {
+        console.error("captions", gen.id, e);
+        captioned = "failed";
+      }
+    }
+    const { error } = await s.upload(key, data, { contentType: type, upsert: true });
     if (error) throw error;
-    return { ...out, url: s.getPublicUrl(key).data.publicUrl };
+    return { ...out, url: s.getPublicUrl(key).data.publicUrl, ...(captioned ? { captioned } : {}) };
   } catch (e) {
     console.error("persist output", gen.id, e);
     return out; // keep the provider's URL rather than lose the result
