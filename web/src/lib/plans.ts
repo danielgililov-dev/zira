@@ -129,7 +129,7 @@ export const VIDEO_MODELS = {
     label: "Seedance 2.5 Flash", note: "Cheapest · 480p · 4–30 s", perSec: 0.0673, min: 4, max: 30, resolution: "480p",
   },
   flash720: {
-    label: "Seedance 2.5 Flash HD", note: "Fast · 720p · 4–30 s", perSec: 0.1512, min: 4, max: 30, resolution: "720p",
+    label: "Seedance 2.6 Flash", note: "Newest · 720p HD · 4–30 s", perSec: 0.102, min: 4, max: 30, resolution: "720p",
   },
   seedance: {
     label: "Seedance 2.5", note: "Best quality · 720p · 4–30 s", perSec: 0.231, min: 4, max: 30, resolution: "720p",
@@ -141,8 +141,8 @@ export const DEFAULT_VIDEO_MODEL: VideoModel = "flash480";
 /** How the video tool shows the models: a family in the model menu, its quality options in Settings. */
 export const VIDEO_FAMILIES = [
   {
-    key: "flash", label: "Seedance 2.5 Flash", note: "Fast and cheap · 4–30 s", badge: "Recommended",
-    qualities: [{ label: "480p", model: "flash480" }, { label: "720p", model: "flash720" }],
+    key: "flash", label: "Seedance Flash", note: "Fast and cheap · 4–30 s", badge: "Recommended",
+    qualities: [{ label: "480p · 2.5", model: "flash480" }, { label: "720p HD · 2.6", model: "flash720" }],
   },
   {
     key: "seedance", label: "Seedance 2.5", note: "Best acting and detail · 4–30 s", badge: "Best quality",

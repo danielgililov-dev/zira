@@ -115,7 +115,7 @@ export function HomePricing() {
     { Icon: IconImage, title: "Image", note: "Nano Banana, Seedream", credits: `from ${imageCredits("seedream", "2K")} credits` },
     { Icon: IconFilm, title: "5-second video", note: "Seedance 2.5 Flash · with sound", credits: `${videoCredits(DEFAULT_VIDEO_MODEL, 5)} credits` },
     { Icon: IconFilm, title: "10-second video", note: "Seedance 2.5 Flash · 480p", credits: `${video} credits` },
-    { Icon: IconFilm, title: "10-second HD video", note: "Seedance 2.5 Flash · 720p", credits: `${videoCredits("flash720", 10)} credits` },
+    { Icon: IconFilm, title: "10-second HD video", note: "Seedance 2.6 Flash · 720p", credits: `${videoCredits("flash720", 10)} credits` },
     { Icon: IconBolt, title: "10-second best quality", note: "Seedance 2.5 · 720p", credits: `${videoCredits("seedance", 10)} credits` },
     { Icon: IconSparkle, title: "Prompt Assistant", note: "Your idea, as a ready prompt", credits: `${AGENT_CREDITS} credits` },
   ];

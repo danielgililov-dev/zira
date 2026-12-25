@@ -6,7 +6,7 @@ import { FinalCta, HomeFaq, HomePricing, InMotion, Kicker } from "@/components/h
 import { IconArrow } from "@/components/Icons";
 import { PLANS } from "@/lib/plans";
 
-const MODELS = ["Seedance 2.5", "Seedance 2.5 Flash", "Nano Banana Pro", "Claude"];
+const MODELS = ["Seedance 2.5", "Seedance 2.6 Flash", "Seedance 2.5 Flash", "Nano Banana Pro", "Claude"];
 
 
 export default function Home() {

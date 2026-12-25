@@ -22,7 +22,8 @@ Claude (Anthropic) when `ANTHROPIC_API_KEY` is set, otherwise a free built-in he
 | Character sheet (from a description or a photo) | Nano Banana Pro (google/gemini-3-pro-image), 1K | ~$0.134 |
 | Image | Nano Banana 2 / Nano Banana Pro / Seedream 4.5 | ~$0.067–0.24 / $0.04 |
 | Video, best quality | Seedance 2.5 (bytedance/seedance-2.5), 720p, sound | $0.231/s |
-| Video, Flash HD / Flash | Seedance 2.5 Flash, 720p / 480p, sound | $0.1512/s / $0.0673/s |
+| Video, Flash HD | Seedance 2.6 Flash (bytedance/seedance-2.6-flash), 720p, sound | $0.102/s (10 s test: $1.02) |
+| Video, Flash | Seedance 2.5 Flash, 480p, sound | $0.0673/s |
 
 Credit prices are computed from provider cost in `web/src/lib/plans.ts`: the cheapest credit we sell is on Plus
 ($59 / 1,200, about $0.0475 after Stripe's fee), so a credit may cost us at most ~$0.0142 in AI fees for a 70% margin,

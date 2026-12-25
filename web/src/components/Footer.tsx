@@ -14,7 +14,7 @@ const COLS: { title: string; links: [string, string][] }[] = [
   },
   {
     title: "Models",
-    links: [["Seedance 2.5", "/video"], ["Seedance 2.5 Flash", "/video"], ["Nano Banana", "/image"], ["Seedream", "/image"], ["Claude", "/prompt"]],
+    links: [["Seedance 2.5", "/video"], ["Seedance Flash", "/video"], ["Nano Banana", "/image"], ["Seedream", "/image"], ["Claude", "/prompt"]],
   },
   {
     title: "Help & legal",
