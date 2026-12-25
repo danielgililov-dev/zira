@@ -194,7 +194,7 @@ export function BillingView() {
         <div className="rounded-3xl border border-line bg-panel p-6">
           <h2 className="font-display text-2xl font-extrabold">Change plan</h2>
           <p className="mt-1 text-sm text-muted">Upgrades start right away. Downgrades start at your next renewal.</p>
-          <div className="mt-4 space-y-3">
+          <div className="mt-5 space-y-5">
             {PLANS.map((p) => {
               const isCurrent = p.key === me.plan;
               const isNext = p.key === me.nextPlan && !me.endsAt;
@@ -203,10 +203,21 @@ export function BillingView() {
                   key={p.key}
                   onClick={() => openPlan(p.key)}
                   disabled={!!busy || (isCurrent && !me.nextPlan && !me.endsAt) || isNext}
-                  className={`flex w-full items-center justify-between rounded-2xl border px-5 py-4 text-left transition ${
-                    isCurrent ? "border-brand bg-brand/10" : "border-line hover:border-white/20 disabled:hover:border-line"
+                  className={`relative flex w-full items-center justify-between rounded-2xl px-5 py-4 text-left transition ${
+                    p.key === "plus"
+                      ? "grad-border glow hover:brightness-110"
+                      : p.key === "starter"
+                        ? `border-2 ${isCurrent ? "border-brand bg-brand/10" : "border-brand/60 bg-brand/[.06] hover:border-brand"}`
+                        : `border ${isCurrent ? "border-brand bg-brand/10" : "border-line hover:border-white/20 disabled:hover:border-line"}`
                   }`}
+                  style={p.key === "plus" ? { ["--card-bg" as string]: "#1a1424" } : undefined}
                 >
+                  {p.key === "plus" && (
+                    <span className="btn-grad absolute -top-3 right-5 rounded-full px-3 py-1 font-sans text-xs">Best value</span>
+                  )}
+                  {p.key === "starter" && (
+                    <span className="absolute -top-3 right-5 rounded-full bg-brand px-3 py-1 font-sans text-xs font-bold text-white">Most popular</span>
+                  )}
                   <span className="flex items-center gap-4">
                     <span className={`grid h-7 w-7 place-items-center rounded-full border ${isCurrent ? "border-transparent bg-white text-ink" : "border-line"}`}>
                       {isCurrent && <IconCheck className="h-4 w-4" />}
