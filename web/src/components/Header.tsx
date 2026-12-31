@@ -116,7 +116,7 @@ export function Header() {
         </div>
       </nav>
       {menu && (
-        <div className="border-t border-white/5 bg-[#0e0e13] px-4 pb-6 pt-2 lg:hidden">
+        <div className="max-h-[calc(100dvh-72px-88px-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain border-t border-white/5 bg-[#0e0e13] px-4 pb-6 pt-2 lg:hidden">
           {[{ href: "/home", label: "Home" }, ...NAV, { href: "/explore", label: "Story ideas" }, { href: "/tutorial", label: "Tutorial" }, { href: "/creations", label: "My videos" }, { href: "/billing", label: "Plan & credits" }].map((n) => (
             <Link key={n.href} href={n.href} className="block border-b border-white/5 py-3.5 font-display text-lg font-bold">
               {n.label}
