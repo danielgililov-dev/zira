@@ -28,10 +28,10 @@ export function CreditsPill() {
   return (
     <button
       onClick={onClick}
-      className="pill flex h-11 items-center gap-2 rounded-full pl-1.5 pr-4 font-display text-lg font-extrabold transition hover:border-brand/60"
+      className="pill flex h-10 shrink-0 items-center gap-1.5 rounded-full pl-1 pr-3 font-display text-base font-extrabold transition hover:border-brand/60 min-[400px]:h-11 min-[400px]:gap-2 min-[400px]:pl-1.5 min-[400px]:pr-4 min-[400px]:text-lg"
       title={me.signedIn ? "Your credits" : "Credits"}
     >
-      <Coin className="h-8 w-8" />
+      <Coin className="h-7 w-7 min-[400px]:h-8 min-[400px]:w-8" />
       {credits.toLocaleString("en-US")}
     </button>
   );
@@ -107,7 +107,7 @@ export function Header() {
             </Link>
           ))}
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-1.5 min-[400px]:gap-2.5">
           <CreditsPill />
           <AccountButton />
           <button onClick={() => setMenu((m) => !m)} aria-label="Menu" className="grid h-11 w-9 place-items-center lg:hidden">
